@@ -1,0 +1,223 @@
+import 'dart:math' as math;
+import 'dart:ui' show Color;
+
+import 'package:flutter/foundation.dart';
+
+import 'shapes.dart';
+
+export 'shapes.dart';
+
+/// A themed group of 100 levels with its own colour and milestone silhouette.
+@immutable
+class World {
+  const World({
+    required this.index,
+    required this.name,
+    required this.tagline,
+    required this.accent,
+    required this.shape,
+  });
+
+  final int index;
+  final String name;
+  final String tagline;
+  final Color accent;
+  final BoardShape shape;
+
+  int get firstLevel => index * LevelSpec.levelsPerWorld + 1;
+  int get lastLevel => firstLevel + LevelSpec.levelsPerWorld - 1;
+  String get numberLabel => 'World ${index + 1}';
+}
+
+/// One playable board: its number, grid size and deterministic seed.
+@immutable
+class LevelSpec {
+  const LevelSpec({
+    required this.number,
+    required this.size,
+    required this.seed,
+    this.world = 0,
+    this.indexInWorld = 0,
+    this.shape = BoardShape.full,
+    this.lives = 3,
+    this.hints = 2,
+    this.isDaily = false,
+    this.isDuel = false,
+  });
+
+  final int number;
+  final int size;
+  final int seed;
+  final int world;
+  final int indexInWorld;
+  final BoardShape shape;
+  final int lives;
+  final int hints;
+  final bool isDaily;
+  final bool isDuel;
+
+  bool get isShaped => shape != BoardShape.full;
+  World get worldInfo => LevelSpec.worlds[world.clamp(0, worldCount - 1)];
+  BoardMask get mask => BoardMask.of(shape, size);
+  String get label => isDaily
+      ? 'Daily challenge'
+      : isDuel
+      ? 'Duel'
+      : 'Level $number';
+
+  static const int levelsPerWorld = 100;
+  static const int worldCount = 10;
+  static const int totalLevels = levelsPerWorld * worldCount;
+
+  static const List<World> worlds = [
+    World(
+      index: 0,
+      name: 'First Steps',
+      tagline: 'Small boards, clear lanes.',
+      accent: Color(0xFFE0663F),
+      shape: BoardShape.diamond,
+    ),
+    World(
+      index: 1,
+      name: 'Paper Garden',
+      tagline: 'Cross-shaped boards wake up.',
+      accent: Color(0xFF4F8A6D),
+      shape: BoardShape.cross,
+    ),
+    World(
+      index: 2,
+      name: 'Ink Wells',
+      tagline: 'Rings and quiet corridors.',
+      accent: Color(0xFF5566A8),
+      shape: BoardShape.ring,
+    ),
+    World(
+      index: 3,
+      name: 'Heart Chamber',
+      tagline: 'Boards with a heartbeat.',
+      accent: Color(0xFFB85C7A),
+      shape: BoardShape.heart,
+    ),
+    World(
+      index: 4,
+      name: 'Bone Vault',
+      tagline: 'Hollow eyes, tight paths.',
+      accent: Color(0xFF5B6B7C),
+      shape: BoardShape.skull,
+    ),
+    World(
+      index: 5,
+      name: 'Crown Hall',
+      tagline: 'Royal lanes and sharp points.',
+      accent: Color(0xFFB98825),
+      shape: BoardShape.crown,
+    ),
+    World(
+      index: 6,
+      name: 'Star Atlas',
+      tagline: 'Five points of pure patience.',
+      accent: Color(0xFF7A5CA8),
+      shape: BoardShape.star,
+    ),
+    World(
+      index: 7,
+      name: 'Deep Fold',
+      tagline: 'Diamonds in the dark.',
+      accent: Color(0xFF3F7D6B),
+      shape: BoardShape.diamond,
+    ),
+    World(
+      index: 8,
+      name: 'Labyrinth',
+      tagline: 'Rings within rings.',
+      accent: Color(0xFFA8763E),
+      shape: BoardShape.ring,
+    ),
+    World(
+      index: 9,
+      name: 'Grand Finale',
+      tagline: 'Every shape, one last climb.',
+      accent: Color(0xFF2A3550),
+      shape: BoardShape.crown,
+    ),
+  ];
+
+  static int _baseSize(int world) =>
+      const [4, 4, 5, 5, 6, 6, 7, 7, 8, 8][world.clamp(0, 9)];
+
+  /// Difficulty grows inside each world in three gentle tiers.
+  static int sizeFor({required int world, required int indexInWorld}) {
+    var size = _baseSize(world);
+    if (indexInWorld > 33) size++;
+    if (indexInWorld > 66) size++;
+    return size.clamp(4, 9);
+  }
+
+  static LevelSpec forLevel(int level) {
+    final global = level.clamp(1, totalLevels);
+    final world = (global - 1) ~/ levelsPerWorld;
+    final index = (global - 1) % levelsPerWorld + 1;
+    var size = sizeFor(world: world, indexInWorld: index);
+    final shaped = index % 10 == 0 && index >= 20;
+    if (shaped) size = math.max(size, 7);
+    return LevelSpec(
+      number: global,
+      world: world,
+      indexInWorld: index,
+      size: size,
+      seed: global * 104729 + world * 7919,
+      shape: shaped ? worlds[world].shape : BoardShape.full,
+      hints: global <= 10 ? 3 : 2,
+    );
+  }
+
+  static LevelSpec daily(DateTime date) {
+    final day = DateTime(date.year, date.month, date.day);
+    final key = day.year * 10000 + day.month * 100 + day.day;
+    return LevelSpec(
+      number: 0,
+      size: 6,
+      seed: key ^ 0x0A3D,
+      lives: 3,
+      hints: 2,
+      isDaily: true,
+    );
+  }
+
+  static LevelSpec duel({int? seed}) {
+    return LevelSpec(
+      number: 0,
+      size: 6,
+      seed: seed ?? (DateTime.now().millisecondsSinceEpoch & 0x7FFFFF),
+      lives: 3,
+      hints: 0,
+      isDuel: true,
+    );
+  }
+
+  static World worldOf(int level) =>
+      worlds[((level.clamp(1, totalLevels) - 1) ~/ levelsPerWorld)];
+
+  static String dailyKey(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-'
+      '${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
+
+  static const List<String> monthNames = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
+
+  static String prettyDate(DateTime date) =>
+      '${monthNames[date.month - 1]} ${date.day}, ${date.year}';
+}
