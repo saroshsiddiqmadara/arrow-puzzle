@@ -8,6 +8,11 @@
         android:label="Arrow Girls: Beauty Puzzle"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- AdMob app ID. The Google Mobile Ads SDK crashes at startup
+             (MobileAdsInitProvider) if this is missing. -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-6490979942255437~4053375086" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

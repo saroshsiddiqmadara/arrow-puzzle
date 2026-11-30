@@ -15,8 +15,7 @@ Future<void> main() async {
   unawaited(
     NotificationService.instance.sync(enabled: AppState.instance.remindersOn),
   );
-  AdService().initialize();
-  AdService().loadAppOpen();
+  AdService().bootstrap();
   runApp(const ArrowPuzzleApp());
 }
 

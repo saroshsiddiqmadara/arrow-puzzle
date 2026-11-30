@@ -12,13 +12,34 @@ class AdService {
   BannerAd? _bannerAd;
   bool _bannerIsLoaded = false;
 
-  static const String _bannerAdUnitId = '/6490979942255437/6706180893';
+  static const String _bannerAdUnitId = 'ca-app-pub-6490979942255437/6706180893';
 
   bool _bannerInitialized = false;
+  bool _mobileAdsReady = false;
 
-  void initialize() {
+  /// True once the Google Mobile Ads SDK is initialized. Ads are skipped
+  /// rather than throwing when this fails (no network, unsupported platform).
+  bool get isReady => _mobileAdsReady;
+
+  /// Initializes the SDK once. Never throws: if AdMob is unavailable the
+  /// game keeps running, it just shows no ads.
+  Future<void> initialize() async {
     if (_bannerInitialized) return;
     _bannerInitialized = true;
+    try {
+      await MobileAds.instance.initialize();
+      _mobileAdsReady = true;
+    } catch (e) {
+      _mobileAdsReady = false;
+      print('MobileAds init failed: $e');
+    }
+  }
+
+  /// Call once at startup: initialize the SDK, then preload the app open ad.
+  Future<void> bootstrap() async {
+    await initialize();
+    if (!_mobileAdsReady) return;
+    loadAppOpen();
   }
 
   void loadBanner() {
@@ -56,7 +77,7 @@ class AdService {
   InterstitialAd? _interstitialAd;
   bool _interstitialIsLoading = true;
 
-  static const String _interstitialAdUnitId = '/6490979942255437/6058158687';
+  static const String _interstitialAdUnitId = 'ca-app-pub-6490979942255437/6058158687';
 
   bool _interstitialInitialized = false;
 
@@ -67,17 +88,20 @@ class AdService {
 
   void loadInterstitial() {
     if (_interstitialAd != null && !_interstitialIsLoading) return;
-    _interstitialAd = InterstitialAd.load(
+    // Ignore the return value (Future<void>); ad assigned via callback
+    InterstitialAd.load(
       adUnitId: _interstitialAdUnitId,
       request: const AdRequest(),
       adLoadCallback: InterstitialAdLoadCallback(
-        onAdLoaded: (Ad ad) {
-          _interstitialAd?.show();
+        onAdLoaded: (InterstitialAd ad) {
+          _interstitialAd = ad;
+          _interstitialIsLoading = false;
         },
         onAdFailedToLoad: (LoadAdError err) {
           print('Interstitial failed to load: $err');
           _interstitialAd?.dispose();
           _interstitialAd = null;
+          _interstitialIsLoading = false;
         },
       ),
     );
@@ -96,7 +120,7 @@ class AdService {
   // ============================================================
   RewardedAd? _rewardedAd;
 
-  static const String _rewardedAdUnitId = '/6490979942255437/6086078844';
+  static const String _rewardedAdUnitId = 'ca-app-pub-6490979942255437/6086078844';
 
   bool _rewardedInitialized = false;
 
@@ -107,7 +131,8 @@ class AdService {
 
   void loadRewarded() {
     if (_rewardedAd != null) return;
-    _rewardedAd = RewardedAd.load(
+    // Ignore return value (Future<void>); ad assigned via callback
+    RewardedAd.load(
       adUnitId: _rewardedAdUnitId,
       request: const AdRequest(),
       rewardedAdLoadCallback: RewardedAdLoadCallback(
@@ -133,10 +158,9 @@ class AdService {
   AppOpenAd? _appOpenAd;
   bool _appOpenIsLoading = false;
 
-  static const String _appOpenAdUnitId = '/6490979942255437/7223513651';
+  static const String _appOpenAdUnitId = 'ca-app-pub-6490979942255437/7223513651';
 
   bool _appOpenInitialized = false;
-  bool _appOpenPresented = false;
 
   void initializeAppOpen() {
     if (_appOpenInitialized) return;
@@ -145,40 +169,21 @@ class AdService {
 
   void loadAppOpen() {
     if (_appOpenAd != null && !_appOpenIsLoading) return;
-    _appOpenAd = AppOpenAd.load(
+    // Ignore return value (Future<void>); ad assigned via callback
+    AppOpenAd.load(
       adUnitId: _appOpenAdUnitId,
       request: const AdRequest(),
       adLoadCallback: AppOpenAdLoadCallback(
         onAdLoaded: (AppOpenAd ad) {
           _appOpenAd = ad;
-          _appOpenPresented = true;
+          _appOpenIsLoading = false;
         },
         onAdFailedToLoad: (LoadAdError err) {
           print('App open ad failed to load: $err');
+          _appOpenAd = null;
+          _appOpenIsLoading = false;
         },
       ),
-      orientation: AppOpenAd.orientationPortrait,
-    );
-  }
-
-  void _presentAppOpen() {
-    if (_appOpenPresented) return;
-    _appOpenPresented = true;
-    _appOpenAd?.show();
-    _appOpenAd?.fullScreenContentCallback = FullScreenContentCallback(
-      onAdShowedFullScreenContent: (AppOpenAd ad) {},
-      onAdFailedToShowFullScreenContent:
-          (AppOpenAd ad, AdError error) {
-        ad.dispose();
-        _appOpenAd = null;
-        _appOpenPresented = false;
-      },
-      onAdDismissedFullScreenContent: (AppOpenAd ad) {
-        _appOpenAd?.dispose();
-        _appOpenAd = null;
-        _appOpenPresented = false;
-        loadAppOpen();
-      },
     );
   }
 
@@ -186,7 +191,6 @@ class AdService {
     _appOpenAd?.dispose();
     _appOpenAd = null;
     _appOpenIsLoading = false;
-    _appOpenPresented = false;
   }
 
   void dispose() {

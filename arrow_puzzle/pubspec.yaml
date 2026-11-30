@@ -39,7 +39,12 @@ dependencies:
   web_socket_channel: ^3.0.3
   flutter_local_notifications: ^23.0.3
   timezone: ^0.11.2
-  google_mobile_ads: ^3.1.0
+  google_mobile_ads: ^9.2.0
+  # Pinned: 2.6.0 pulls in objective_c, whose native-asset hook needs the iOS
+  # SDK on the command line and fails while xcode-select points at the Command
+  # Line Tools instead of Xcode ("Bad state: No element"). Safe to unpin once
+  # `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer` is run.
+  path_provider_foundation: 2.5.1
 
 dev_dependencies:
   flutter_test:
