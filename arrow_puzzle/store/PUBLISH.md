@@ -14,7 +14,7 @@
 | Screenshots | 8 phone shots, 1170×2340 (`store/assets/screenshots/`) |
 | Listing copy | `store/listing.md` |
 | App content answers | `store/app-content-answers.md` |
-| Privacy policy | `store/privacy-policy.html` — live at https://arrow-girls-privacy.vercel.app |
+| Privacy policy | `store/privacy-policy.html` — live at https://arrow-girls-legal.vercel.app |
 | Play Console account | **you** — $25 one-off, identity verification |
 
 Nothing above needs code changes; the rest is console work only you can do.
@@ -63,7 +63,7 @@ ship the next version.
    - Upload `icon-512.png`, `feature-graphic.png`, and the 8 screenshots in
      numbered order.
    - Support email `hello@whispercar.com` and privacy URL
-     `https://arrow-girls-privacy.vercel.app` are already filled in.
+     `https://arrow-girls-legal.vercel.app` are already filled in.
 
 4. **App content** (Policy → App content)
    - Work through `store/app-content-answers.md` section by section.

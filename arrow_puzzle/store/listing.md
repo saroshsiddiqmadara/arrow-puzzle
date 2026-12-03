@@ -70,7 +70,7 @@ Arrow Girls: Beauty Puzzle is a logic puzzle about order, patience, and the quie
 ## Contact details
 
 - Email: `hello@whispercar.com`
-- Website: https://arrow-girls-privacy.vercel.app
+- Website: https://arrow-girls-legal.vercel.app
 - Phone: optional
 
 ## Graphics checklist
