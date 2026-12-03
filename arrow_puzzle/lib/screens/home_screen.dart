@@ -543,37 +543,134 @@ class _StatsStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final progress = (cleared / LevelSpec.totalLevels).clamp(0.0, 1.0);
+    final percent = (progress * 100).round();
+
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 14),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(color: AppColors.line),
       ),
-      child: Row(
+      child: Column(
         children: [
-          Expanded(
-            child: StatColumn(
-              value: '$cleared',
-              label: 'OF ${LevelSpec.totalLevels}',
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: _StatTile(
+                  icon: Icons.flag_rounded,
+                  value: '$cleared',
+                  label: 'OF ${LevelSpec.totalLevels}',
+                  tint: AppColors.success,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _StatTile(
+                  icon: Icons.star_rounded,
+                  value: '$stars',
+                  label: 'STARS',
+                  tint: AppColors.gold,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _StatTile(
+                  icon: Icons.workspace_premium_rounded,
+                  value: '$crowns',
+                  label: 'CROWNS',
+                  tint: AppColors.accent,
+                ),
+              ),
+            ],
           ),
-          const _Divider(),
-          Expanded(child: StatColumn(value: '$stars', label: 'STARS')),
-          const _Divider(),
-          Expanded(child: StatColumn(value: '$crowns', label: 'CROWNS')),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: Stack(
+                    children: [
+                      Container(height: 10, color: AppColors.paperDeep),
+                      TweenAnimationBuilder<double>(
+                        tween: Tween(begin: 0, end: progress),
+                        duration: const Duration(milliseconds: 900),
+                        curve: Curves.easeOutCubic,
+                        builder: (context, value, _) => FractionallySizedBox(
+                          widthFactor: value,
+                          child: Container(
+                            height: 10,
+                            decoration: const BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [AppColors.success, AppColors.gold],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                '$percent%',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.inkSoft,
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
   }
 }
 
-class _Divider extends StatelessWidget {
-  const _Divider();
+class _StatTile extends StatelessWidget {
+  const _StatTile({
+    required this.icon,
+    required this.value,
+    required this.label,
+    required this.tint,
+  });
+
+  final IconData icon;
+  final String value;
+  final String label;
+  final Color tint;
 
   @override
   Widget build(BuildContext context) {
-    return Container(width: 1, height: 26, color: AppColors.line);
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+      decoration: BoxDecoration(
+        color: tint.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: tint.withValues(alpha: 0.22)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 18, color: tint),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.4,
+            ),
+          ),
+          const SizedBox(height: 1),
+          Text(label, style: kLabelStyle.copyWith(fontSize: 8.5)),
+        ],
+      ),
+    );
   }
 }
 
