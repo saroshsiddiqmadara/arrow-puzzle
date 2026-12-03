@@ -148,10 +148,10 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Puts one heart back after a lost run. Mistakes are kept on purpose.
-  void revive() {
+  /// Puts hearts back after a lost run. Mistakes are kept on purpose.
+  void revive({int hearts = 1}) {
     if (_status != GameStatus.lost) return;
-    _lives = 1;
+    _lives = hearts.clamp(1, spec.lives);
     _status = GameStatus.playing;
     _blockedId = null;
     notifyListeners();

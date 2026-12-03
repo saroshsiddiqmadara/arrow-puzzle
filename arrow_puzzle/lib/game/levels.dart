@@ -158,30 +158,61 @@ class LevelSpec {
     return size.clamp(4, 9);
   }
 
-  /// How hard the arrows are to read, independent of board size. Each world
-  /// opens slightly above the previous one's level and then climbs: 0.70 at
-  /// level 1 up to nearly 1.0 at the end of the last world.
+  /// How hard the arrows are to read, independent of board size. Levels 1-10
+  /// stay gentle for onboarding; after 10, difficulty climbs sharply.
   static double difficultyFor({required int world, required int indexInWorld}) {
+    final global = world * levelsPerWorld + indexInWorld;
+    if (global <= 10) {
+      return (0.30 + (global - 1) * 0.028).clamp(0.30, 0.55);
+    }
     final base = 0.82 + world * 0.018;
     final index = indexInWorld.clamp(1, levelsPerWorld);
     final climb = (index - 1) / (levelsPerWorld - 1) * 0.16;
     return (base + climb).clamp(0.0, 0.98);
   }
 
+  static const List<BoardShape> _varietyShapes = [
+    BoardShape.diamond,
+    BoardShape.cross,
+    BoardShape.ring,
+    BoardShape.heart,
+    BoardShape.crown,
+    BoardShape.star,
+    BoardShape.skull,
+  ];
+
   static LevelSpec forLevel(int level) {
     final global = level.clamp(1, totalLevels);
     final world = (global - 1) ~/ levelsPerWorld;
     final index = (global - 1) % levelsPerWorld + 1;
-    var size = sizeFor(world: world, indexInWorld: index);
-    final shaped = index % 10 == 0 && index >= 20;
-    if (shaped) size = math.max(size, 8);
+    var size = global <= 5
+        ? 4
+        : global <= 10
+        ? 5
+        : sizeFor(world: world, indexInWorld: index);
+
+    BoardShape shape;
+    if (global <= 10) {
+      shape = BoardShape.full;
+    } else if (index % 10 == 0) {
+      shape = worlds[world].shape;
+    } else if (index % 5 == 0) {
+      shape = BoardShape.full;
+    } else {
+      shape = _varietyShapes[(global - 11) % _varietyShapes.length];
+    }
+
+    if (shape != BoardShape.full) {
+      size = math.max(size, 7);
+    }
+
     return LevelSpec(
       number: global,
       world: world,
       indexInWorld: index,
       size: size,
       seed: global * 104729 + world * 7919,
-      shape: shaped ? worlds[world].shape : BoardShape.full,
+      shape: shape,
       hints: global <= 10 ? 3 : 2,
       difficulty: difficultyFor(world: world, indexInWorld: index),
     );

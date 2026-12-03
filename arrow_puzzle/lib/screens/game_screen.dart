@@ -5,12 +5,14 @@ import 'package:flutter/material.dart';
 import '../game/game_controller.dart';
 import '../game/levels.dart';
 import '../services/app_state.dart';
+import '../services/ad_service.dart';
 import '../services/feedback_service.dart';
+import '../ui/ad_banner.dart';
 import '../services/sound_service.dart';
 import '../ui/board_view.dart';
 import '../ui/controls.dart';
 import '../ui/theme.dart';
-import '../ui/win_celebration.dart';
+import '../ui/win_screen.dart';
 
 class GameScreen extends StatefulWidget {
   const GameScreen({super.key, required this.spec});
@@ -157,16 +159,19 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     SoundService.play(Sfx.undo);
   }
 
-  Future<void> _onRevive() async {
+  void _onRevive() {
     if (_revived || _game.status != GameStatus.lost) return;
-    final ok = await _state.spendCoins(40);
-    if (!ok || !mounted) return;
-    setState(() {
-      _revived = true;
-      _recorded = false;
-    });
-    _game.revive();
-    _startClock();
+    AdService().showRewarded(
+      onEarned: () {
+        if (!mounted) return;
+        setState(() {
+          _revived = true;
+          _recorded = false;
+        });
+        _game.revive(hearts: 2);
+        _startClock();
+      },
+    );
   }
 
   void _restart() {
@@ -212,6 +217,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     final palette = worldPaletteFor(world.index);
     return Scaffold(
       backgroundColor: palette.paper,
+      bottomNavigationBar: const AdBanner(),
       body: SafeArea(
         child: AnimatedBuilder(
           animation: Listenable.merge([_game, _state]),
@@ -265,9 +271,18 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                 ),
                 if (_game.status == GameStatus.won)
                   Positioned.fill(
-                    child: WinConfettiOverlay(accent: world.accent),
+                    child: WinScreen(
+                      game: _game,
+                      accent: world.accent,
+                      reward: _reward,
+                      onNext: _next,
+                      nextLabel: _nextLabel,
+                      nextSubtitle: _nextSubtitle,
+                      onReplay: _restart,
+                      onMain: () => Navigator.of(context).pop(),
+                    ),
                   ),
-                if (_game.status != GameStatus.playing)
+                if (_game.status == GameStatus.lost)
                   Positioned.fill(
                     child: _ResultOverlay(
                       game: _game,
@@ -276,21 +291,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                       reward: _reward,
                       finalMs: _finalMs,
                       revived: _revived,
-                      onPrimary: _game.status == GameStatus.won
-                          ? _next
-                          : _restart,
-                      primaryLabel: _game.status == GameStatus.won
-                          ? _nextLabel
-                          : 'Try again',
-                      onSecondary: _game.status == GameStatus.won
-                          ? _restart
-                          : () => Navigator.of(context).pop(),
-                      secondaryLabel: _game.status == GameStatus.won
-                          ? 'Replay'
-                          : 'Back home',
-                      onRevive: _game.status == GameStatus.lost && !_revived
-                          ? _onRevive
-                          : null,
+                      onPrimary: _restart,
+                      primaryLabel: 'Try again',
+                      onSecondary: () => Navigator.of(context).pop(),
+                      secondaryLabel: 'Back home',
+                      onRevive: !_revived ? _onRevive : null,
                     ),
                   ),
               ],
@@ -305,6 +310,14 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     if (widget.spec.isDaily) return 'Back to daily';
     if (widget.spec.number >= LevelSpec.totalLevels) return 'Back home';
     return 'Next level';
+  }
+
+  String? get _nextSubtitle {
+    if (widget.spec.isDaily) {
+      return LevelSpec.prettyDate(DateTime.now());
+    }
+    if (widget.spec.number >= LevelSpec.totalLevels) return null;
+    return 'Level ${widget.spec.number + 1}';
   }
 }
 
@@ -543,7 +556,6 @@ class _ResultOverlay extends StatelessWidget {
     final coins = reward?.coins ?? 0;
     final hints = reward?.hints ?? 0;
     final newBest = reward?.newBest ?? false;
-    final canRevive = onRevive != null && state.coins >= 40;
 
     final title = won
         ? spec.isDaily
@@ -648,27 +660,29 @@ class _ResultOverlay extends StatelessWidget {
                   letterSpacing: -0.6,
                 ),
               ),
-              const SizedBox(height: 6),
-              Text(
-                subtitle,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: AppColors.inkSoft,
-                  height: 1.45,
+              if (won) ...[
+                const SizedBox(height: 6),
+                Text(
+                  subtitle,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.inkSoft,
+                    height: 1.45,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  StatColumn(value: '${game.moves}', label: 'MOVES'),
-                  const SizedBox(width: 26),
-                  StatColumn(value: _format(finalMs), label: 'TIME'),
-                  const SizedBox(width: 26),
-                  StatColumn(value: '${game.total}', label: 'ARROWS'),
-                ],
-              ),
+                const SizedBox(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    StatColumn(value: '${game.moves}', label: 'MOVES'),
+                    const SizedBox(width: 26),
+                    StatColumn(value: _format(finalMs), label: 'TIME'),
+                    const SizedBox(width: 26),
+                    StatColumn(value: '${game.total}', label: 'ARROWS'),
+                  ],
+                ),
+              ],
               if (won && (coins > 0 || hints > 0)) ...[
                 const SizedBox(height: 14),
                 Container(
@@ -730,26 +744,15 @@ class _ResultOverlay extends StatelessWidget {
                 ),
               ],
               if (!won && onRevive != null) ...[
-                const SizedBox(height: 16),
+                const SizedBox(height: 18),
                 SizedBox(
                   width: double.infinity,
                   child: ActionButton(
                     icon: Icons.favorite_rounded,
-                    label: canRevive ? 'Extra heart · 40' : 'Extra heart · 40',
+                    label: 'Extra 2 hearts',
                     filled: true,
                     accent: AppColors.accent,
-                    onTap: canRevive ? onRevive : null,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  canRevive
-                      ? 'Once per attempt. Mistakes stay on the card.'
-                      : 'Need 40 coins. Dailies and duels can top you up.',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: AppColors.muted,
+                    onTap: onRevive,
                   ),
                 ),
               ],
@@ -765,15 +768,17 @@ class _ResultOverlay extends StatelessWidget {
                   filled: true,
                 ),
               ),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: ActionButton(
-                  icon: won ? Icons.replay_rounded : Icons.home_outlined,
-                  label: secondaryLabel,
-                  onTap: onSecondary,
+              if (won) ...[
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: ActionButton(
+                    icon: Icons.replay_rounded,
+                    label: secondaryLabel,
+                    onTap: onSecondary,
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
         ),

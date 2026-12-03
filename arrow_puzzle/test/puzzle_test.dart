@@ -117,8 +117,8 @@ void main() {
   });
 
   group('level roadmap', () {
-    test('levels open with only a few obvious moves', () {
-      for (var level = 1; level <= 50; level++) {
+    test('levels after 10 open with only a few obvious moves', () {
+      for (var level = 11; level <= 50; level++) {
         final spec = LevelSpec.forLevel(level);
         final game = GameController(spec);
         final free = PuzzleGenerator.escapable(
@@ -176,7 +176,7 @@ void main() {
           expect(spec.size, greaterThanOrEqualTo(7));
           expect(spec.mask.count, lessThan(spec.size * spec.size));
         }
-        final plain = world * LevelSpec.levelsPerWorld + 19;
+        final plain = world * LevelSpec.levelsPerWorld + 15;
         expect(LevelSpec.forLevel(plain).isShaped, isFalse);
       }
     });

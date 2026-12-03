@@ -104,7 +104,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    final spec = LevelSpec.forLevel(689);
+    final spec = LevelSpec.forLevel(685);
     expect(spec.size, 9);
     expect(spec.isShaped, isFalse);
     await tester.pumpWidget(

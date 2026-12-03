@@ -504,19 +504,72 @@ class LivesRow extends StatelessWidget {
         for (var i = 0; i < max; i++)
           Padding(
             padding: const EdgeInsets.only(left: 4),
-            child: AnimatedScale(
-              scale: i < lives ? 1 : 0.86,
-              duration: const Duration(milliseconds: 220),
-              child: Icon(
-                i < lives
-                    ? Icons.favorite_rounded
-                    : Icons.favorite_border_rounded,
-                size: 20,
-                color: i < lives ? AppColors.accent : AppColors.muted,
-              ),
-            ),
+            child: _HeartIcon(alive: i < lives),
           ),
       ],
+    );
+  }
+}
+
+class _HeartIcon extends StatefulWidget {
+  const _HeartIcon({required this.alive});
+
+  final bool alive;
+
+  @override
+  State<_HeartIcon> createState() => _HeartIconState();
+}
+
+class _HeartIconState extends State<_HeartIcon>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _shake;
+
+  @override
+  void initState() {
+    super.initState();
+    _shake = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 380),
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant _HeartIcon oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.alive && !widget.alive) {
+      _shake.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _shake.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _shake,
+      builder: (context, child) {
+        final t = _shake.value;
+        final dx = _shake.isAnimating
+            ? math.sin(t * math.pi * 6) * 5.0 * (1 - t)
+            : 0.0;
+        return Transform.translate(
+          offset: Offset(dx, 0),
+          child: child,
+        );
+      },
+      child: AnimatedScale(
+        scale: widget.alive ? 1 : 0.86,
+        duration: const Duration(milliseconds: 220),
+        child: Icon(
+          widget.alive ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+          size: 20,
+          color: widget.alive ? AppColors.accent : AppColors.muted,
+        ),
+      ),
     );
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:ui' show VoidCallback;
+
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 /// Central AdMob service managing all ad formats.
@@ -12,7 +14,9 @@ class AdService {
   BannerAd? _bannerAd;
   bool _bannerIsLoaded = false;
 
-  static const String _bannerAdUnitId = 'ca-app-pub-6490979942255437/6706180893';
+  static const String bannerAdUnitId = 'ca-app-pub-6490979942255437/4505473679';
+  static const String nativeAdUnitId = 'ca-app-pub-6490979942255437/5311735993';
+  static const String _bannerAdUnitId = bannerAdUnitId;
 
   bool _bannerInitialized = false;
   bool _mobileAdsReady = false;
@@ -35,11 +39,13 @@ class AdService {
     }
   }
 
-  /// Call once at startup: initialize the SDK, then preload the app open ad.
+  /// Call once at startup: initialize the SDK, then preload ads.
   Future<void> bootstrap() async {
     await initialize();
     if (!_mobileAdsReady) return;
     loadAppOpen();
+    loadInterstitial();
+    loadRewarded();
   }
 
   void loadBanner() {
@@ -77,7 +83,7 @@ class AdService {
   InterstitialAd? _interstitialAd;
   bool _interstitialIsLoading = true;
 
-  static const String _interstitialAdUnitId = 'ca-app-pub-6490979942255437/6058158687';
+  static const String _interstitialAdUnitId = 'ca-app-pub-6490979942255437/8061575302';
 
   bool _interstitialInitialized = false;
 
@@ -109,6 +115,30 @@ class AdService {
 
   bool get interstitialIsLoading => _interstitialIsLoading;
 
+  void showInterstitialIfReady({VoidCallback? onDone}) {
+    final ad = _interstitialAd;
+    if (ad == null) {
+      onDone?.call();
+      loadInterstitial();
+      return;
+    }
+    _interstitialAd = null;
+    _interstitialIsLoading = true;
+    ad.fullScreenContentCallback = FullScreenContentCallback(
+      onAdDismissedFullScreenContent: (ad) {
+        ad.dispose();
+        loadInterstitial();
+        onDone?.call();
+      },
+      onAdFailedToShowFullScreenContent: (ad, _) {
+        ad.dispose();
+        loadInterstitial();
+        onDone?.call();
+      },
+    );
+    ad.show();
+  }
+
   void disposeInterstitial() {
     _interstitialAd?.dispose();
     _interstitialAd = null;
@@ -120,7 +150,7 @@ class AdService {
   // ============================================================
   RewardedAd? _rewardedAd;
 
-  static const String _rewardedAdUnitId = 'ca-app-pub-6490979942255437/6086078844';
+  static const String _rewardedAdUnitId = 'ca-app-pub-6490979942255437/7678431926';
 
   bool _rewardedInitialized = false;
 
@@ -146,6 +176,33 @@ class AdService {
   }
 
   RewardedAd? get rewarded => _rewardedAd;
+  bool get hasRewarded => _rewardedAd != null;
+
+  void showRewarded({
+    required VoidCallback onEarned,
+    VoidCallback? onClosed,
+  }) {
+    final ad = _rewardedAd;
+    if (ad == null) {
+      loadRewarded();
+      onClosed?.call();
+      return;
+    }
+    _rewardedAd = null;
+    ad.fullScreenContentCallback = FullScreenContentCallback(
+      onAdDismissedFullScreenContent: (ad) {
+        ad.dispose();
+        loadRewarded();
+        onClosed?.call();
+      },
+      onAdFailedToShowFullScreenContent: (ad, _) {
+        ad.dispose();
+        loadRewarded();
+        onClosed?.call();
+      },
+    );
+    ad.show(onUserEarnedReward: (_, _) => onEarned());
+  }
 
   void disposeRewarded() {
     _rewardedAd?.dispose();
@@ -158,7 +215,7 @@ class AdService {
   AppOpenAd? _appOpenAd;
   bool _appOpenIsLoading = false;
 
-  static const String _appOpenAdUnitId = 'ca-app-pub-6490979942255437/7223513651';
+  static const String _appOpenAdUnitId = 'ca-app-pub-6490979942255437/7870003613';
 
   bool _appOpenInitialized = false;
 
