@@ -284,6 +284,10 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       backgroundColor: AppColors.surface,
       showDragHandle: true,
+      isScrollControlled: true,
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.82,
+      ),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
@@ -986,7 +990,7 @@ class _CoinSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 28),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -994,37 +998,103 @@ class _CoinSheet extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(
-                  Icons.monetization_on_rounded,
-                  color: AppColors.gold,
-                  size: 26,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  '$coins coins',
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.4,
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: AppColors.gold.withValues(alpha: 0.16),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: AppColors.gold.withValues(alpha: 0.35),
+                    ),
                   ),
+                  child: const Icon(
+                    Icons.monetization_on_rounded,
+                    color: AppColors.gold,
+                    size: 26,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '$coins coins',
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.4,
+                      ),
+                    ),
+                    const Text(
+                      'Earn them, spend them on hints and hearts',
+                      style: TextStyle(fontSize: 12, color: AppColors.muted),
+                    ),
+                  ],
                 ),
               ],
             ),
-            const SizedBox(height: 14),
-            const _CoinLine('Clear a level', '5 + 5 per star, +10 crown'),
-            const _CoinLine('Finish the daily', '+20 and a bonus hint'),
-            const _CoinLine('Win a duel', '+30'),
-            const _CoinLine('Buy a hint', '40, or use a wallet hint'),
-            const _CoinLine('Extra heart', '40, once per attempt'),
-            const SizedBox(height: 6),
-            const Text(
-              'Replaying a cleared level pays no coins, so the economy '
-              'stays honest.',
-              style: TextStyle(
-                fontSize: 12,
-                color: AppColors.muted,
-                height: 1.4,
-              ),
+            const SizedBox(height: 16),
+            const _CoinRow(
+              icon: Icons.flag_rounded,
+              tint: AppColors.success,
+              title: 'Clear a level',
+              detail: '5 per clear, 5 per star, 10 for a new crown',
+              amount: '+5',
+            ),
+            const _CoinRow(
+              icon: Icons.calendar_today_rounded,
+              tint: AppColors.accent,
+              title: 'Finish the daily',
+              detail: 'Plus a bonus hint for your wallet',
+              amount: '+20',
+            ),
+            const _CoinRow(
+              icon: Icons.bolt_rounded,
+              tint: AppColors.gold,
+              title: 'Win a duel',
+              detail: 'Online or against the bot',
+              amount: '+30',
+            ),
+            const _CoinRow(
+              icon: Icons.lightbulb_rounded,
+              tint: AppColors.inkSoft,
+              title: 'Buy a hint',
+              detail: 'Or use a hint from your wallet',
+              amount: '\u221240',
+              spend: true,
+            ),
+            const _CoinRow(
+              icon: Icons.favorite_rounded,
+              tint: AppColors.accent,
+              title: 'Extra heart',
+              detail: 'Once per attempt, when you run out',
+              amount: '\u221240',
+              spend: true,
+            ),
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.info_outline_rounded,
+                  size: 14,
+                  color: AppColors.muted,
+                ),
+                const SizedBox(width: 6),
+                const Expanded(
+                  child: Text(
+                    'Replaying a cleared level pays no coins, so the economy '
+                    'stays honest.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.muted,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -1033,30 +1103,97 @@ class _CoinSheet extends StatelessWidget {
   }
 }
 
-class _CoinLine extends StatelessWidget {
-  const _CoinLine(this.title, this.detail);
+class _CoinRow extends StatelessWidget {
+  const _CoinRow({
+    required this.icon,
+    required this.tint,
+    required this.title,
+    required this.detail,
+    required this.amount,
+    this.spend = false,
+  });
 
+  final IconData icon;
+  final Color tint;
   final String title;
   final String detail;
+  final String amount;
+  final bool spend;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+    final chipColor = spend ? AppColors.inkSoft : AppColors.success;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.paper.withValues(alpha: 0.7),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.line),
+      ),
       child: Row(
         children: [
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: tint.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, size: 17, color: tint),
+          ),
+          const SizedBox(width: 10),
           Expanded(
-            child: Text(
-              title,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  detail,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: AppColors.muted,
+                    height: 1.3,
+                  ),
+                ),
+              ],
             ),
           ),
-          Text(
-            detail,
-            style: const TextStyle(fontSize: 12.5, color: AppColors.muted),
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+            decoration: BoxDecoration(
+              color: chipColor.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.monetization_on_rounded,
+                  size: 13,
+                  color: chipColor,
+                ),
+                const SizedBox(width: 3),
+                Text(
+                  amount,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: chipColor,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
