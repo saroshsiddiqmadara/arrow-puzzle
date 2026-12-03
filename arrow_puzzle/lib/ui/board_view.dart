@@ -10,6 +10,18 @@ import '../services/feedback_service.dart';
 import '../services/sound_service.dart';
 import 'theme.dart';
 
+/// Two shades per direction: colour still carries information — every up
+/// arrow is blue, every right arrow warm — while the board looks varied.
+const Map<ArrowDir, List<Color>> _kDirectionColors = {
+  ArrowDir.up: [Color(0xFF3B6FD8), Color(0xFF2B7FB8)],
+  ArrowDir.right: [Color(0xFFE0663F), Color(0xFFC9496F)],
+  ArrowDir.down: [Color(0xFFD98A1F), Color(0xFF8A4DA8)],
+  ArrowDir.left: [Color(0xFF2E9A6B), Color(0xFF2B8E9E)],
+};
+
+Color arrowColorFor(Arrow arrow) =>
+    _kDirectionColors[arrow.dir]![arrow.id % 2];
+
 /// A single arrow, drawn pointing up and rotated into place.
 class ArrowGlyph extends StatelessWidget {
   const ArrowGlyph({
@@ -44,45 +56,63 @@ class _ArrowPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final s = size.shortestSide;
     final cx = size.width / 2;
-    final strokeWidth = s * 0.12;
+    final path = _arrowPath(cx, s);
 
-    final path = Path()
-      ..moveTo(cx, size.height * 0.80)
-      ..lineTo(cx, size.height * 0.22)
-      ..moveTo(cx - s * 0.21, size.height * 0.42)
-      ..lineTo(cx, size.height * 0.21)
-      ..lineTo(cx + s * 0.21, size.height * 0.42);
-
-    // Soft drop shadow lifts each arrow off the paper.
+    // Contact shadow so the piece sits on the tile.
     final shadow = Paint()
-      ..color = AppColors.ink.withValues(alpha: 0.12)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
+      ..color = AppColors.ink.withValues(alpha: 0.18)
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.05);
     canvas.save();
-    canvas.translate(0, s * 0.04);
+    canvas.translate(0, s * 0.045);
     canvas.drawPath(path, shadow);
     canvas.restore();
 
-    // Light-to-dark gradient down the shaft keeps the colour from looking flat.
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
+    // Glossy body: bright top, solid middle, shaded tip and base.
+    final body = Paint()
+      ..style = PaintingStyle.fill
       ..shader = LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [
-          Color.lerp(color, Colors.white, 0.26)!,
+          Color.lerp(color, Colors.white, 0.45)!,
+          Color.lerp(color, Colors.white, 0.10)!,
           color,
-          Color.lerp(color, Colors.black, 0.10)!,
+          Color.lerp(color, Colors.black, 0.18)!,
         ],
-        stops: const [0.0, 0.55, 1.0],
+        stops: const [0.0, 0.28, 0.62, 1.0],
       ).createShader(Offset.zero & size);
+    canvas.drawPath(path, body);
 
-    canvas.drawPath(path, paint);
+    // Darker rim, drawn as a stroke of the same shape with rounded joins.
+    final rim = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = s * 0.055
+      ..strokeJoin = StrokeJoin.round
+      ..color = Color.lerp(color, Colors.black, 0.34)!.withValues(alpha: 0.85);
+    canvas.drawPath(path, rim);
+
+    // Specular streak across the head.
+    final shine = Paint()..color = Colors.white.withValues(alpha: 0.5);
+    final shinePath = Path()
+      ..moveTo(cx - s * 0.16, s * 0.42)
+      ..quadraticBezierTo(cx - s * 0.02, s * 0.20, cx + s * 0.12, s * 0.36)
+      ..quadraticBezierTo(cx + s * 0.02, s * 0.28, cx - s * 0.12, s * 0.46)
+      ..close();
+    canvas.drawPath(shinePath, shine);
+  }
+
+  Path _arrowPath(double cx, double s) {
+    final shaft = s * 0.135;
+    final head = s * 0.315;
+    return Path()
+      ..moveTo(cx - shaft, s * 0.86)
+      ..lineTo(cx + shaft, s * 0.86)
+      ..lineTo(cx + shaft, s * 0.52)
+      ..lineTo(cx + head, s * 0.52)
+      ..lineTo(cx, s * 0.13)
+      ..lineTo(cx - head, s * 0.52)
+      ..lineTo(cx - shaft, s * 0.52)
+      ..close();
   }
 
   @override
@@ -275,7 +305,7 @@ class _BoardArrow extends StatelessWidget {
   Widget build(BuildContext context) {
     final blocked = game.blockedId == arrow.id;
     final hinted = game.hintId == arrow.id;
-    final base = arrowColorFor(id: arrow.id, row: arrow.row, col: arrow.col);
+    final base = arrowColorFor(arrow);
     final color = blocked ? AppColors.danger : base;
 
     Widget glyph = ArrowGlyph(dir: arrow.dir, color: color, size: 24);
@@ -387,11 +417,7 @@ class _EscapeArrowState extends State<_EscapeArrow>
             child: FittedBox(
               child: ArrowGlyph(
                 dir: arrow.dir,
-                color: arrowColorFor(
-                  id: arrow.id,
-                  row: arrow.row,
-                  col: arrow.col,
-                ),
+                color: arrowColorFor(arrow),
                 size: 24,
               ),
             ),
@@ -412,77 +438,47 @@ class _GridPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size canvasSize) {
     final cell = canvasSize.width / size;
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = 1;
+    final radius = Radius.circular(cell * 0.22);
+    final inset = cell * 0.045;
 
-    final shaped = mask != null && !mask!.isFull;
-    if (!shaped) {
-      for (var i = 1; i < size; i++) {
-        final p = i * cell;
-        canvas.drawLine(
-          Offset(p, cell * 0.35),
-          Offset(p, canvasSize.height - cell * 0.35),
-          paint,
-        );
-        canvas.drawLine(
-          Offset(cell * 0.35, p),
-          Offset(canvasSize.width - cell * 0.35, p),
-          paint,
-        );
+    final cells = <({int row, int col})>[];
+    if (mask != null && !mask!.isFull) {
+      for (final info in mask!.cells) {
+        cells.add((row: info.row, col: info.col));
       }
-      return;
+    } else {
+      for (var r = 0; r < size; r++) {
+        for (var c = 0; c < size; c++) {
+          cells.add((row: r, col: c));
+        }
+      }
     }
 
-    final clip = Path();
-    for (final cellInfo in mask!.cells) {
-      clip.addRect(
-        Rect.fromLTWH(cellInfo.col * cell, cellInfo.row * cell, cell, cell),
-      );
-    }
-    canvas.save();
-    canvas.clipPath(clip);
-    for (var i = 1; i < size; i++) {
-      final p = i * cell;
-      canvas.drawLine(
-        Offset(p, 0),
-        Offset(p, canvasSize.height),
-        paint,
-      );
-      canvas.drawLine(
-        Offset(0, p),
-        Offset(canvasSize.width, p),
-        paint,
-      );
-    }
-    canvas.restore();
+    final tileShadow = Paint()
+      ..color = AppColors.ink.withValues(alpha: 0.05)
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, cell * 0.06);
+    final tileFill = Paint()..color = Colors.white.withValues(alpha: 0.85);
+    final tileEdge = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..color = color;
 
-    final edge = Paint()
-      ..color = color.withValues(alpha: 0.95)
-      ..strokeWidth = 1.4;
-    for (final cellInfo in mask!.cells) {
-      final left = cellInfo.col * cell;
-      final top = cellInfo.row * cell;
-      if (!mask!.at(cellInfo.row - 1, cellInfo.col)) {
-        canvas.drawLine(Offset(left, top), Offset(left + cell, top), edge);
-      }
-      if (!mask!.at(cellInfo.row + 1, cellInfo.col)) {
-        canvas.drawLine(
-          Offset(left, top + cell),
-          Offset(left + cell, top + cell),
-          edge,
-        );
-      }
-      if (!mask!.at(cellInfo.row, cellInfo.col - 1)) {
-        canvas.drawLine(Offset(left, top), Offset(left, top + cell), edge);
-      }
-      if (!mask!.at(cellInfo.row, cellInfo.col + 1)) {
-        canvas.drawLine(
-          Offset(left + cell, top),
-          Offset(left + cell, top + cell),
-          edge,
-        );
-      }
+    for (final c in cells) {
+      final rect = RRect.fromRectAndRadius(
+        Rect.fromLTWH(
+          c.col * cell + inset,
+          c.row * cell + inset,
+          cell - inset * 2,
+          cell - inset * 2,
+        ),
+        radius,
+      );
+      canvas.save();
+      canvas.translate(0, cell * 0.02);
+      canvas.drawRRect(rect, tileShadow);
+      canvas.restore();
+      canvas.drawRRect(rect, tileFill);
+      canvas.drawRRect(rect, tileEdge);
     }
   }
 
