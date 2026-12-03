@@ -235,15 +235,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                             game: _game,
                             spec: widget.spec,
                             accent: world.accent,
-                          ),
-                          const SizedBox(height: 16),
-                          _MetaRow(
-                            game: _game,
                             elapsedMs: _elapsedMs,
-                            bestMs: widget.spec.isDaily
-                                ? 0
-                                : _state.recordFor(widget.spec.number)?.bestMs,
                           ),
+                          const SizedBox(height: 10),
                           Expanded(
                             child: Center(
                               child: Padding(
@@ -326,68 +320,65 @@ class _TopBar extends StatelessWidget {
     required this.game,
     required this.spec,
     required this.accent,
+    required this.elapsedMs,
   });
 
   final GameController game;
   final LevelSpec spec;
   final Color accent;
+  final int elapsedMs;
+
+  String _format(int ms) {
+    final total = ms ~/ 1000;
+    final minutes = total ~/ 60;
+    final seconds = (total % 60).toString().padLeft(2, '0');
+    return '$minutes:$seconds';
+  }
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
-        CircleIconButton(
-          icon: Icons.chevron_left_rounded,
-          onTap: () => Navigator.of(context).pop(),
+        SizedBox(
+          width: 92,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: CircleIconButton(
+              icon: Icons.chevron_left_rounded,
+              onTap: () => Navigator.of(context).pop(),
+            ),
+          ),
         ),
         Expanded(
           child: Column(
             children: [
               Text(
                 spec.label,
+                textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.3,
                 ),
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: 3),
               Row(
                 mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  if (!spec.isDaily) ...[
-                    Container(
-                      width: 5,
-                      height: 5,
-                      decoration: BoxDecoration(
-                        color: accent,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 5),
-                    Flexible(
-                      child: Text(
-                        spec.worldInfo.name,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: AppColors.muted,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                  ],
+                  Icon(
+                    Icons.timer_outlined,
+                    size: 13,
+                    color: AppColors.inkSoft,
+                  ),
+                  const SizedBox(width: 4),
                   Text(
-                    spec.isShaped
-                        ? '${spec.shape.label} · ${spec.size} × ${spec.size}'
-                        : spec.isDaily
-                        ? LevelSpec.prettyDate(DateTime.now())
-                        : '${spec.size} × ${spec.size} board',
+                    _format(elapsedMs),
                     style: const TextStyle(
-                      fontSize: 11,
-                      color: AppColors.muted,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                      color: AppColors.inkSoft,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: [FontFeature.tabularFigures()],
                     ),
                   ),
                 ],
@@ -402,56 +393,6 @@ class _TopBar extends StatelessWidget {
             child: LivesRow(lives: game.lives, max: spec.lives),
           ),
         ),
-      ],
-    );
-  }
-}
-
-class _MetaRow extends StatelessWidget {
-  const _MetaRow({
-    required this.game,
-    required this.elapsedMs,
-    required this.bestMs,
-  });
-
-  final GameController game;
-  final int elapsedMs;
-  final int? bestMs;
-
-  String _format(int ms) {
-    final total = ms ~/ 1000;
-    final minutes = total ~/ 60;
-    final seconds = (total % 60).toString().padLeft(2, '0');
-    return '$minutes:$seconds';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        SmallPill(
-          icon: Icons.grid_view_rounded,
-          label: '${game.remaining} left',
-        ),
-        const SizedBox(width: 12),
-        SmallPill(
-          icon: Icons.touch_app_outlined,
-          label: game.moves == 1 ? '1 move' : '${game.moves} moves',
-        ),
-        const Spacer(),
-        SmallPill(
-          icon: Icons.timer_outlined,
-          label: _format(elapsedMs),
-          color: AppColors.inkSoft,
-        ),
-        if (bestMs != null && bestMs! > 0) ...[
-          const SizedBox(width: 12),
-          SmallPill(
-            icon: Icons.emoji_events_outlined,
-            label: _format(bestMs!),
-            color: AppColors.gold,
-          ),
-        ],
       ],
     );
   }
@@ -479,7 +420,7 @@ class _Actions extends StatelessWidget {
         ? 'Hint · ${game.hints}'
         : state.hintWallet > 0
         ? 'Hint · ${state.hintWallet}'
-        : 'Hint · 40';
+        : 'Hint';
 
     return Row(
       children: [

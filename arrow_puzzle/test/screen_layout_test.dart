@@ -74,7 +74,8 @@ void main() {
     expect(find.byType(BoardView), findsOneWidget);
     expect(find.text('Level 12'), findsOneWidget);
     expect(find.text('Hint · 2'), findsOneWidget);
-    expect(find.text('${spec.mask.count} left'), findsOneWidget);
+    expect(find.textContaining(' left'), findsNothing);
+    expect(find.text('0:00'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
@@ -92,8 +93,8 @@ void main() {
     await tester.pump();
 
     expect(find.byType(BoardView), findsOneWidget);
-    expect(find.textContaining('Diamond'), findsOneWidget);
-    expect(find.text('${spec.mask.count} left'), findsOneWidget);
+    expect(find.textContaining('Diamond'), findsNothing);
+    expect(find.textContaining(' left'), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
@@ -113,7 +114,7 @@ void main() {
     await tester.pump();
 
     expect(find.byType(BoardView), findsOneWidget);
-    expect(find.text('81 left'), findsOneWidget);
+    expect(find.text('81 left'), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
