@@ -9,6 +9,7 @@ import '../services/app_state.dart';
 import '../services/feedback_service.dart';
 import '../services/sound_service.dart';
 import 'board_view.dart';
+import 'mascots.dart';
 import 'theme.dart';
 
 /// Full-screen "level completed" celebration: sunburst backdrop, confetti,
@@ -58,6 +59,11 @@ class WinScreen extends StatelessWidget {
             ),
           ),
           const Positioned.fill(child: _Sunburst()),
+          Positioned(
+            top: 10,
+            left: 14,
+            child: _CastAvatar(index: game.spec.number + game.spec.world),
+          ),
           Positioned.fill(
             child: SafeArea(
               child: Stack(
@@ -156,6 +162,41 @@ class WinScreen extends StatelessWidget {
 }
 
 /// Alternating light wedges radiating from the middle, like a party backdrop.
+class _CastAvatar extends StatelessWidget {
+  const _CastAvatar({required this.index});
+
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    const side = 54.0;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: Colors.white.withValues(alpha: 0.55), width: 2),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.18),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: SizedBox(
+        width: side,
+        height: side,
+        child: ClipOval(
+          child: Image.asset(
+            Mascots.cast(index),
+            fit: BoxFit.cover,
+            filterQuality: FilterQuality.medium,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _Sunburst extends StatelessWidget {
   const _Sunburst();
 

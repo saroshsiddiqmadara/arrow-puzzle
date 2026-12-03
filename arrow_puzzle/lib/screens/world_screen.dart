@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../game/levels.dart';
 import '../services/app_state.dart';
 import '../ui/controls.dart';
-import '../ui/shape_preview.dart';
+import '../ui/mascots.dart';
 import '../ui/theme.dart';
 import 'game_screen.dart';
 
@@ -193,11 +193,24 @@ class _WorldHero extends StatelessWidget {
         children: [
           Row(
             children: [
-              ShapePreview(
-                shape: info.shape,
-                size: 62,
-                color: info.accent,
-                background: info.accent.withValues(alpha: 0.12),
+              Container(
+                width: 62,
+                height: 62,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: info.accent.withValues(alpha: 0.12),
+                  border: Border.all(
+                    color: info.accent.withValues(alpha: 0.35),
+                    width: 2,
+                  ),
+                ),
+                child: ClipOval(
+                  child: Image.asset(
+                    Mascots.portrait(info.index),
+                    fit: BoxFit.cover,
+                    filterQuality: FilterQuality.medium,
+                  ),
+                ),
               ),
               const SizedBox(width: 16),
               Expanded(

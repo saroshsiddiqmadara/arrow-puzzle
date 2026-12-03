@@ -9,6 +9,7 @@ import '../ui/controls.dart';
 import '../ui/daily_reward_card.dart';
 import '../ui/shape_preview.dart';
 import '../ui/theme.dart';
+import '../ui/world_medallion.dart';
 import 'daily_screen.dart';
 import 'duel_hub_screen.dart';
 import 'game_screen.dart';
@@ -928,13 +929,11 @@ class _WorldCard extends StatelessWidget {
                             color: AppColors.muted,
                           ),
                         const Spacer(),
-                        Text(
-                          '$cleared/${LevelSpec.levelsPerWorld}',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: AppColors.muted,
-                            fontWeight: FontWeight.w700,
-                          ),
+                        _CountChip(
+                          cleared: cleared,
+                          total: LevelSpec.levelsPerWorld,
+                          accent: accent,
+                          unlocked: unlocked,
                         ),
                       ],
                     ),
@@ -984,14 +983,67 @@ class _WorldCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 6),
-              Icon(
-                unlocked ? Icons.chevron_right_rounded : Icons.lock_rounded,
-                color: unlocked ? AppColors.muted : AppColors.line,
+              const SizedBox(width: 12),
+              WorldMedallion(
+                world: world,
+                cleared: cleared,
+                unlocked: unlocked,
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _CountChip extends StatelessWidget {
+  const _CountChip({
+    required this.cleared,
+    required this.total,
+    required this.accent,
+    required this.unlocked,
+  });
+
+  final int cleared;
+  final int total;
+  final Color accent;
+  final bool unlocked;
+
+  @override
+  Widget build(BuildContext context) {
+    final done = cleared >= total;
+    final fg = !unlocked
+        ? AppColors.muted
+        : done
+        ? AppColors.success
+        : accent;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(6, 3, 7, 3),
+      decoration: BoxDecoration(
+        color: fg.withValues(alpha: unlocked ? 0.12 : 0.06),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            done ? Icons.verified_rounded : Icons.flag_rounded,
+            size: 11,
+            color: fg,
+          ),
+          const SizedBox(width: 3),
+          Text(
+            '$cleared/$total',
+            style: TextStyle(
+              fontSize: 10.5,
+              height: 1.2,
+              fontWeight: FontWeight.w800,
+              color: fg,
+              letterSpacing: 0.1,
+            ),
+          ),
+        ],
       ),
     );
   }
