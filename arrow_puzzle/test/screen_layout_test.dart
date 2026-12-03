@@ -24,11 +24,11 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
     await tester.pumpAndSettle();
 
-    expect(find.text('Clear the\nboard.'), findsOneWidget);
+    expect(find.text('Level 1'), findsOneWidget);
     expect(find.text('DAILY'), findsOneWidget);
     expect(find.text('DUEL'), findsOneWidget);
     expect(find.text('WORLDS'), findsOneWidget);
-    expect(find.text('First Steps'), findsOneWidget);
+    expect(find.textContaining('FIRST STEPS'), findsOneWidget);
   });
 
   testWidgets('world screen lists the 100 levels', (tester) async {

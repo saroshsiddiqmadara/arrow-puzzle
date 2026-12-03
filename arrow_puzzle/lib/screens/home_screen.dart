@@ -57,10 +57,21 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Day ${_state.rewardDay} collected · ${parts.join('  ')}'),
+        content: Text(
+          'Day ${_state.rewardDay} collected · ${parts.join('  ')}',
+        ),
         duration: const Duration(seconds: 2),
       ),
     );
+  }
+
+  int _clearedInWorld(LevelSpec spec) {
+    final first = spec.worldInfo.index * LevelSpec.levelsPerWorld;
+    var count = 0;
+    for (var i = 1; i <= LevelSpec.levelsPerWorld; i++) {
+      if (_state.isCleared(first + i)) count++;
+    }
+    return count;
   }
 
   Future<void> _openGame(LevelSpec spec) async {
@@ -90,7 +101,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     animation: _state,
                     builder: (context, _) {
                       final next = LevelSpec.forLevel(_state.nextLevel);
-                      final allCleared = _state.isCleared(LevelSpec.totalLevels);
+                      final allCleared = _state.isCleared(
+                        LevelSpec.totalLevels,
+                      );
                       return CustomScrollView(
                         slivers: [
                           SliverPadding(
@@ -119,34 +132,49 @@ class _HomeScreenState extends State<HomeScreen> {
                                       ),
                                     ],
                                   ),
-                                  const SizedBox(height: 24),
-                                  const Text(
-                                    'Clear the\nboard.',
-                                    style: kTitleStyle,
+                                  const SizedBox(height: 18),
+                                  _PlayHero(
+                                    spec: next,
+                                    clearedInWorld: _clearedInWorld(next),
+                                    worldSize: LevelSpec.levelsPerWorld,
+                                    allCleared: allCleared,
+                                    onTap: () => _openGame(next),
                                   ),
-                                  const SizedBox(height: 10),
-                                  const Text(
-                                    'Tap an arrow whose path to the edge is '
-                                    'open. Blocked arrows cost a heart.',
-                                    style: TextStyle(
-                                      fontSize: 14.5,
-                                      height: 1.45,
-                                      color: AppColors.inkSoft,
+                                  if (!_state.tutorialSeen ||
+                                      _state.clearedLevels < 5) ...[
+                                    const SizedBox(height: 10),
+                                    const Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Icon(
+                                          Icons.lightbulb_outline_rounded,
+                                          size: 14,
+                                          color: AppColors.muted,
+                                        ),
+                                        SizedBox(width: 6),
+                                        Expanded(
+                                          child: Text(
+                                            'Tap an arrow whose path to the '
+                                            'edge is open. Blocked taps cost '
+                                            'a heart.',
+                                            style: TextStyle(
+                                              fontSize: 12.5,
+                                              height: 1.35,
+                                              color: AppColors.muted,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                  ),
-                                  const SizedBox(height: 20),
+                                  ],
+                                  const SizedBox(height: 16),
                                   DailyRewardCard(
                                     day: _state.nextRewardDay,
                                     claimed: _state.rewardClaimedToday,
                                     coins: _state.rewardCoins,
                                     hints: _state.rewardHints,
                                     onCollect: _collectReward,
-                                  ),
-                                  const SizedBox(height: 12),
-                                  _ContinueCard(
-                                    spec: next,
-                                    allCleared: allCleared,
-                                    onTap: () => _openGame(next),
                                   ),
                                   const SizedBox(height: 12),
                                   Row(
@@ -169,7 +197,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                       const SizedBox(width: 12),
                                       Expanded(
                                         child: _MiniCard(
-                                          icon: Icons.sports_martial_arts_rounded,
+                                          icon:
+                                              Icons.sports_martial_arts_rounded,
                                           label: 'Duel',
                                           title: 'Race a rival',
                                           subtitle:
@@ -196,8 +225,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ),
                                   const SizedBox(height: 28),
                                   Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.end,
+                                    crossAxisAlignment: CrossAxisAlignment.end,
                                     children: [
                                       const Text('WORLDS', style: kLabelStyle),
                                       const SizedBox(width: 10),
@@ -341,110 +369,269 @@ class _BrandMark extends StatelessWidget {
   }
 }
 
-class _ContinueCard extends StatelessWidget {
-  const _ContinueCard({
+class _PlayHero extends StatelessWidget {
+  const _PlayHero({
     required this.spec,
+    required this.clearedInWorld,
+    required this.worldSize,
     required this.allCleared,
     required this.onTap,
   });
 
   final LevelSpec spec;
+  final int clearedInWorld;
+  final int worldSize;
   final bool allCleared;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final world = spec.worldInfo;
+    final progress = worldSize == 0
+        ? 0.0
+        : (clearedInWorld / worldSize).clamp(0.0, 1.0);
+    final loading = !allCleared && spec.number == 1 && clearedInWorld == 0;
+
     return Material(
-      color: AppColors.ink,
-      borderRadius: BorderRadius.circular(26),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(26),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 20, 18, 20),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          allCleared ? 'REPLAY' : 'CONTINUE',
-                          style: kLabelStyle.copyWith(
-                            color: AppColors.paper.withValues(alpha: 0.55),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          width: 5,
-                          height: 5,
-                          decoration: BoxDecoration(
-                            color: world.accent,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            world.name,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: AppColors.paper.withValues(alpha: 0.55),
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 1.4,
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(28),
+      child: Ink(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(28),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF2B3757), AppColors.ink],
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.ink.withValues(alpha: 0.22),
+              blurRadius: 26,
+              offset: const Offset(0, 12),
+            ),
+          ],
+        ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(28),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(28),
+            child: Stack(
+              children: [
+                Positioned(
+                  right: -18,
+                  top: -26,
+                  child: Transform.rotate(
+                    angle: 0.5,
+                    child: Icon(
+                      Icons.north_east_rounded,
+                      size: 128,
+                      color: Colors.white.withValues(alpha: 0.05),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: -24,
+                  bottom: -40,
+                  child: Transform.rotate(
+                    angle: -0.35,
+                    child: Icon(
+                      Icons.north_east_rounded,
+                      size: 110,
+                      color: Colors.white.withValues(alpha: 0.035),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 18, 18, 18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      width: 6,
+                                      height: 6,
+                                      decoration: BoxDecoration(
+                                        color: world.accent,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Flexible(
+                                      child: Text(
+                                        'WORLD ${world.index + 1} · '
+                                        '${world.name.toUpperCase()}',
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: AppColors.paper.withValues(
+                                            alpha: 0.58,
+                                          ),
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: 1.4,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  allCleared
+                                      ? 'All 1,000 cleared'
+                                      : 'Level ${spec.number}',
+                                  style: const TextStyle(
+                                    color: AppColors.paper,
+                                    fontSize: 34,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -1.1,
+                                    height: 1.05,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: [
+                                    _HeroChip(
+                                      icon: Icons.grid_view_rounded,
+                                      label: '${spec.size} × ${spec.size}',
+                                    ),
+                                    _HeroChip(
+                                      icon: Icons.favorite_rounded,
+                                      label: '${spec.lives}',
+                                      tint: AppColors.accent,
+                                    ),
+                                    if (loading)
+                                      const _HeroChip(
+                                        icon: Icons.play_arrow_rounded,
+                                        label: 'START',
+                                      ),
+                                  ],
+                                ),
+                              ],
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      allCleared
-                          ? 'All 1,000 cleared'
-                          : 'Level ${spec.number}',
-                      style: const TextStyle(
-                        color: AppColors.paper,
-                        fontSize: 25,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.6,
+                          const SizedBox(width: 10),
+                          Container(
+                            width: 68,
+                            height: 68,
+                            decoration: BoxDecoration(
+                              color: world.accent,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.18),
+                                width: 2,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: world.accent.withValues(alpha: 0.45),
+                                  blurRadius: 18,
+                                  offset: const Offset(0, 6),
+                                ),
+                              ],
+                            ),
+                            child: const Icon(
+                              Icons.play_arrow_rounded,
+                              color: Colors.white,
+                              size: 40,
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      spec.isShaped
-                          ? '${spec.shape.label} · ${spec.size} × ${spec.size}'
-                          : '${spec.size} × ${spec.size} board · '
-                                '${spec.lives} hearts',
-                      style: TextStyle(
-                        color: AppColors.paper.withValues(alpha: 0.62),
-                        fontSize: 12.5,
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(4),
+                              child: Stack(
+                                children: [
+                                  Container(
+                                    height: 7,
+                                    color: Colors.white.withValues(alpha: 0.12),
+                                  ),
+                                  FractionallySizedBox(
+                                    widthFactor: progress,
+                                    child: Container(
+                                      height: 7,
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          colors: [
+                                            world.accent,
+                                            AppColors.gold,
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            '$clearedInWorld / $worldSize',
+                            style: TextStyle(
+                              color: AppColors.paper.withValues(alpha: 0.7),
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: world.accent,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.play_arrow_rounded,
-                  color: Colors.white,
-                  size: 30,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _HeroChip extends StatelessWidget {
+  const _HeroChip({required this.icon, required this.label, this.tint});
+
+  final IconData icon;
+  final String label;
+  final Color? tint;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            icon,
+            size: 12,
+            color: tint ?? Colors.white.withValues(alpha: 0.72),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: Colors.white.withValues(alpha: 0.82),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -498,7 +685,10 @@ class _MiniCard extends StatelessWidget {
                     child: Icon(icon, color: accent, size: 17),
                   ),
                   const SizedBox(width: 8),
-                  Text(label.toUpperCase(), style: kLabelStyle.copyWith(fontSize: 9)),
+                  Text(
+                    label.toUpperCase(),
+                    style: kLabelStyle.copyWith(fontSize: 9),
+                  ),
                   const Spacer(),
                   if (done)
                     const Icon(
@@ -1178,11 +1368,7 @@ class _CoinRow extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  Icons.monetization_on_rounded,
-                  size: 13,
-                  color: chipColor,
-                ),
+                Icon(Icons.monetization_on_rounded, size: 13, color: chipColor),
                 const SizedBox(width: 3),
                 Text(
                   amount,
