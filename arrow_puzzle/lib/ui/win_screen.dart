@@ -59,11 +59,6 @@ class WinScreen extends StatelessWidget {
             ),
           ),
           const Positioned.fill(child: _Sunburst()),
-          Positioned(
-            top: 10,
-            left: 14,
-            child: _CastAvatar(index: game.spec.number + game.spec.world),
-          ),
           Positioned.fill(
             child: SafeArea(
               child: Stack(
@@ -77,12 +72,17 @@ class WinScreen extends StatelessWidget {
                             .clamp(140.0, 320.0);
                         return Column(
                           children: [
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: _RoundButton(
-                                icon: Icons.replay_rounded,
-                                onTap: onReplay,
-                              ),
+                            Row(
+                              children: [
+                                _CastAvatar(
+                                  index: game.spec.number + game.spec.world,
+                                ),
+                                const Spacer(),
+                                _RoundButton(
+                                  icon: Icons.replay_rounded,
+                                  onTap: onReplay,
+                                ),
+                              ],
                             ),
                             Text(
                               'Level completed!',
