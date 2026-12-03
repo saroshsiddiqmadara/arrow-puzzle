@@ -19,20 +19,32 @@ class PuzzleGenerator {
     required int size,
     required int seed,
     BoardMask? mask,
+    double difficulty = 0.7,
   }) {
     final effective = mask != null && mask.isFull ? null : mask;
-    final key = '$size:$seed:${effective?.signature ?? 'full'}';
+    final bump = difficulty.toStringAsFixed(2);
+    final key = '$size:$seed:$bump:${effective?.signature ?? 'full'}';
     final cached = _cache[key];
     if (cached != null) return cached;
 
-    var puzzle = _build(size: size, seed: seed, mask: effective);
+    var puzzle = _build(
+      size: size,
+      seed: seed,
+      mask: effective,
+      difficulty: difficulty,
+    );
     // The construction is exact; this is cheap insurance against a regression.
     for (
       var retry = 1;
       retry <= 3 && !isSolvable(puzzle.arrows, size);
       retry++
     ) {
-      puzzle = _build(size: size, seed: seed + retry * 7919, mask: effective);
+      puzzle = _build(
+        size: size,
+        seed: seed + retry * 7919,
+        mask: effective,
+        difficulty: difficulty,
+      );
     }
 
     if (_cache.length > 120) _cache.clear();
@@ -44,14 +56,22 @@ class PuzzleGenerator {
     required int size,
     required int seed,
     BoardMask? mask,
+    double difficulty = 0.7,
   }) {
     final random = Random(seed);
 
     final cells = <_Cell>[];
+    final mid = (size - 1) / 2;
     for (var r = 0; r < size; r++) {
       for (var c = 0; c < size; c++) {
         if (mask != null && !mask.at(r, c)) continue;
-        cells.add(_Cell(r, c, _ring(r, c, size), random.nextDouble()));
+        // Within one ring, walk clockwise. Placing neighbours in a run keeps
+        // "point along the ring" an open direction while it is laid down, and
+        // that is exactly the direction that later becomes blocked, so the
+        // finished board opens with few obvious moves instead of a whole
+        // free-arrow perimeter.
+        final angle = atan2(r - mid, c - mid);
+        cells.add(_Cell(r, c, _ring(r, c, size), angle));
       }
     }
     // Largest ring first: the centre is placed on an empty board, and every
@@ -74,7 +94,15 @@ class PuzzleGenerator {
 
       final dir = options.isEmpty
           ? _fallbackDirection(cell.row, cell.col, occupied, size)
-          : options[random.nextInt(options.length)];
+          : _choose(
+              options,
+              cell.row,
+              cell.col,
+              occupied,
+              size,
+              random,
+              difficulty,
+            );
 
       occupied[cell.row][cell.col] = true;
       arrows.add(Arrow(id: id++, row: cell.row, col: cell.col, dir: dir));
@@ -108,6 +136,57 @@ class PuzzleGenerator {
     return true;
   }
 
+  /// Picks a direction among those that are clear right now.
+  ///
+  /// Every clear direction keeps the board solvable (the reverse of the build
+  /// order always works), so this is free choice — and it is where difficulty
+  /// comes from. A direction with a long empty run will have the most cells
+  /// filled in front of it later, so that arrow stays blocked for longer and
+  /// the player has fewer obvious moves. [difficulty] is how often we take
+  /// that longest-run option instead of a random one.
+  static ArrowDir _choose(
+    List<ArrowDir> options,
+    int row,
+    int col,
+    List<List<bool>> occupied,
+    int size,
+    Random random,
+    double difficulty,
+  ) {
+    if (options.length == 1 || random.nextDouble() >= difficulty) {
+      return options[random.nextInt(options.length)];
+    }
+    var best = options.first;
+    var bestRun = -1;
+    for (final dir in options) {
+      final run = _openRun(row, col, dir, occupied, size);
+      if (run > bestRun) {
+        bestRun = run;
+        best = dir;
+      }
+    }
+    return best;
+  }
+
+  /// Number of empty cells between (row, col) and the edge in [dir].
+  static int _openRun(
+    int row,
+    int col,
+    ArrowDir dir,
+    List<List<bool>> occupied,
+    int size,
+  ) {
+    var run = 0;
+    var r = row + dir.dr;
+    var c = col + dir.dc;
+    while (r >= 0 && r < size && c >= 0 && c < size && !occupied[r][c]) {
+      run++;
+      r += dir.dr;
+      c += dir.dc;
+    }
+    return run;
+  }
+
   /// Direction with the longest empty run; the only arrow that can pick it is
   /// the outermost one, so this never happens in practice.
   static ArrowDir _fallbackDirection(
@@ -119,14 +198,7 @@ class PuzzleGenerator {
     var best = ArrowDir.up;
     var bestRun = -1;
     for (final dir in ArrowDir.values) {
-      var run = 0;
-      var r = row + dir.dr;
-      var c = col + dir.dc;
-      while (r >= 0 && r < size && c >= 0 && c < size && !occupied[r][c]) {
-        run++;
-        r += dir.dr;
-        c += dir.dc;
-      }
+      final run = _openRun(row, col, dir, occupied, size);
       if (run > bestRun) {
         bestRun = run;
         best = dir;

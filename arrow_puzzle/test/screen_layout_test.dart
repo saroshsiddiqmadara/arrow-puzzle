@@ -67,15 +67,14 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(
-      MaterialApp(home: GameScreen(spec: LevelSpec.forLevel(12))),
-    );
+    final spec = LevelSpec.forLevel(12);
+    await tester.pumpWidget(MaterialApp(home: GameScreen(spec: spec)));
     await tester.pump();
 
     expect(find.byType(BoardView), findsOneWidget);
     expect(find.text('Level 12'), findsOneWidget);
     expect(find.text('Hint · 2'), findsOneWidget);
-    expect(find.text('16 left'), findsOneWidget);
+    expect(find.text('${spec.mask.count} left'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();

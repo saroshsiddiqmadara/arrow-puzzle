@@ -43,20 +43,44 @@ class _ArrowPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final s = size.shortestSide;
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = s * 0.115
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
     final cx = size.width / 2;
+    final strokeWidth = s * 0.12;
+
     final path = Path()
       ..moveTo(cx, size.height * 0.80)
       ..lineTo(cx, size.height * 0.22)
       ..moveTo(cx - s * 0.21, size.height * 0.42)
       ..lineTo(cx, size.height * 0.21)
       ..lineTo(cx + s * 0.21, size.height * 0.42);
+
+    // Soft drop shadow lifts each arrow off the paper.
+    final shadow = Paint()
+      ..color = AppColors.ink.withValues(alpha: 0.12)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    canvas.save();
+    canvas.translate(0, s * 0.04);
+    canvas.drawPath(path, shadow);
+    canvas.restore();
+
+    // Light-to-dark gradient down the shaft keeps the colour from looking flat.
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          Color.lerp(color, Colors.white, 0.26)!,
+          color,
+          Color.lerp(color, Colors.black, 0.10)!,
+        ],
+        stops: const [0.0, 0.55, 1.0],
+      ).createShader(Offset.zero & size);
 
     canvas.drawPath(path, paint);
   }
@@ -251,7 +275,8 @@ class _BoardArrow extends StatelessWidget {
   Widget build(BuildContext context) {
     final blocked = game.blockedId == arrow.id;
     final hinted = game.hintId == arrow.id;
-    final color = blocked ? AppColors.accent : AppColors.ink;
+    final base = arrowColorFor(id: arrow.id, row: arrow.row, col: arrow.col);
+    final color = blocked ? AppColors.danger : base;
 
     Widget glyph = ArrowGlyph(dir: arrow.dir, color: color, size: 24);
 
@@ -260,7 +285,16 @@ class _BoardArrow extends StatelessWidget {
         animation: pulse,
         builder: (context, child) =>
             Transform.scale(scale: 1 + 0.12 * pulse.value, child: child),
-        child: ArrowGlyph(dir: arrow.dir, color: AppColors.accent, size: 24),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: base.withValues(alpha: 0.18),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(6),
+            child: ArrowGlyph(dir: arrow.dir, color: base, size: 24),
+          ),
+        ),
       );
     }
 
@@ -351,7 +385,15 @@ class _EscapeArrowState extends State<_EscapeArrow>
             widthFactor: 0.62,
             heightFactor: 0.62,
             child: FittedBox(
-              child: ArrowGlyph(dir: arrow.dir, color: AppColors.ink, size: 24),
+              child: ArrowGlyph(
+                dir: arrow.dir,
+                color: arrowColorFor(
+                  id: arrow.id,
+                  row: arrow.row,
+                  col: arrow.col,
+                ),
+                size: 24,
+              ),
             ),
           ),
         ),

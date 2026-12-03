@@ -117,6 +117,29 @@ void main() {
   });
 
   group('level roadmap', () {
+    test('levels open with only a few obvious moves', () {
+      for (var level = 1; level <= 50; level++) {
+        final spec = LevelSpec.forLevel(level);
+        final game = GameController(spec);
+        final free = PuzzleGenerator.escapable(
+          game.puzzle.arrows,
+          game.size,
+        );
+        expect(
+          free.length,
+          lessThanOrEqualTo((game.total * 0.35).ceil()),
+          reason:
+              'level $level frees ${free.length} of ${game.total} arrows at '
+              'the start, which is too many to feel like a puzzle',
+        );
+        expect(
+          PuzzleGenerator.isSolvable(game.puzzle.arrows, game.size),
+          isTrue,
+          reason: 'level $level must stay solvable',
+        );
+      }
+    });
+
     test('ten worlds of one hundred levels', () {
       expect(LevelSpec.worldCount, 10);
       expect(LevelSpec.levelsPerWorld, 100);

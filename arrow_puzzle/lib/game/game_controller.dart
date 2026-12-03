@@ -13,6 +13,7 @@ class GameController extends ChangeNotifier {
         size: spec.size,
         seed: spec.seed,
         mask: spec.mask,
+        difficulty: spec.difficulty,
       ) {
     _resetBoard(puzzle);
     _lives = spec.lives;

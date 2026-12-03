@@ -14,6 +14,28 @@ class AppColors {
   static const accentSoft = Color(0xFFF6DDD3);
   static const gold = Color(0xFFE8B23C);
   static const success = Color(0xFF4F8A6D);
+  static const danger = Color(0xFFD2372B);
+}
+
+/// Vivid, mutually distinct arrow colours. Every arrow gets one so the board
+/// reads as a handful of playful pieces instead of one navy mass, while the
+/// whole set still sits comfortably on warm paper.
+const List<Color> kArrowColors = [
+  Color(0xFFE0663F), // coral
+  Color(0xFF3B6FD8), // cobalt
+  Color(0xFF2E9A6B), // emerald
+  Color(0xFFD98A1F), // amber
+  Color(0xFF8A4DA8), // plum
+  Color(0xFF2B8E9E), // teal
+  Color(0xFFC9496F), // rose
+  Color(0xFF6B6ED6), // periwinkle
+];
+
+/// Stable colour for one arrow: the same piece keeps its colour across
+/// rebuilds, taps and the exit animation, and neighbours rarely match.
+Color arrowColorFor({required int id, required int row, required int col}) {
+  final n = kArrowColors.length;
+  return kArrowColors[(id * 5 + row * 3 + col * 7).abs() % n];
 }
 
 ThemeData buildAppTheme() {
