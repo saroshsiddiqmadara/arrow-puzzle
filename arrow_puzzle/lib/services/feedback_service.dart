@@ -11,6 +11,11 @@ class FeedbackService {
     HapticFeedback.selectionClick();
   }
 
+  static void button() {
+    if (!AppState.instance.hapticsOn) return;
+    HapticFeedback.lightImpact();
+  }
+
   static void bump() {
     if (!AppState.instance.hapticsOn) return;
     HapticFeedback.mediumImpact();

@@ -56,3 +56,119 @@ const kLabelStyle = TextStyle(
   letterSpacing: 1.6,
   color: AppColors.muted,
 );
+
+/// Per-world colour theme so each of the 10 worlds feels distinct while
+/// preserving the warm, high-contrast editorial aesthetic.
+class WorldPalette {
+  const WorldPalette({
+    required this.paper,
+    required this.paperDeep,
+    required this.surface,
+    required this.accent,
+    required this.accentSoft,
+    required this.line,
+  });
+
+  final Color paper;
+  final Color paperDeep;
+  final Color surface;
+  final Color accent;
+  final Color accentSoft;
+  final Color line;
+}
+
+const List<WorldPalette> kWorldPalettes = [
+  // 0: Warm Paper + Coral
+  WorldPalette(
+    paper: Color(0xFFF7F3EB),
+    paperDeep: Color(0xFFEFE8DB),
+    surface: Color(0xFFFFFDF9),
+    accent: Color(0xFFE0663F),
+    accentSoft: Color(0xFFF6DDD3),
+    line: Color(0xFFE4DDD0),
+  ),
+  // 1: Sage + Forest
+  WorldPalette(
+    paper: Color(0xFFF1F5F0),
+    paperDeep: Color(0xFFE4ECE2),
+    surface: Color(0xFFFAFDF9),
+    accent: Color(0xFF3D7A5A),
+    accentSoft: Color(0xFFD6E9DF),
+    line: Color(0xFFD9E3D7),
+  ),
+  // 2: Sand + Amber
+  WorldPalette(
+    paper: Color(0xFFF9F3E6),
+    paperDeep: Color(0xFFF0E5CE),
+    surface: Color(0xFFFFFCF5),
+    accent: Color(0xFFD4882A),
+    accentSoft: Color(0xFFF7E4C8),
+    line: Color(0xFFE8DCC4),
+  ),
+  // 3: Mist + Cobalt
+  WorldPalette(
+    paper: Color(0xFFEFF3F8),
+    paperDeep: Color(0xFFE0E8F2),
+    surface: Color(0xFFFAFCFF),
+    accent: Color(0xFF3B6FD8),
+    accentSoft: Color(0xFFD6E2F8),
+    line: Color(0xFFD5DFEC),
+  ),
+  // 4: Lavender + Plum
+  WorldPalette(
+    paper: Color(0xFFF4EFF7),
+    paperDeep: Color(0xFFE8DFF0),
+    surface: Color(0xFFFCF9FE),
+    accent: Color(0xFF854D9E),
+    accentSoft: Color(0xFFE8D8F0),
+    line: Color(0xFFE0D5E8),
+  ),
+  // 5: Clay + Terracotta
+  WorldPalette(
+    paper: Color(0xFFF7EFEA),
+    paperDeep: Color(0xFFEDE0D8),
+    surface: Color(0xFFFFFAF7),
+    accent: Color(0xFFC9523B),
+    accentSoft: Color(0xFFF4D8D2),
+    line: Color(0xFFE6D6CD),
+  ),
+  // 6: Seafoam + Deep Teal
+  WorldPalette(
+    paper: Color(0xFFEEF5F4),
+    paperDeep: Color(0xFFDFECEA),
+    surface: Color(0xFFF9FDFC),
+    accent: Color(0xFF2B7A78),
+    accentSoft: Color(0xFFD1EAE8),
+    line: Color(0xFFD3E3E1),
+  ),
+  // 7: Blush + Rose
+  WorldPalette(
+    paper: Color(0xFFF8EFF2),
+    paperDeep: Color(0xFFEFE0E5),
+    surface: Color(0xFFFFFAFC),
+    accent: Color(0xFFC44D6E),
+    accentSoft: Color(0xFFF5D6DF),
+    line: Color(0xFFE8D5DC),
+  ),
+  // 8: Slate + Indigo
+  WorldPalette(
+    paper: Color(0xFFEEF0F7),
+    paperDeep: Color(0xFFE0E4F0),
+    surface: Color(0xFFFAFBFD),
+    accent: Color(0xFF4A55A2),
+    accentSoft: Color(0xFFD8DCF2),
+    line: Color(0xFFD5DAE8),
+  ),
+  // 9: Parchment + Royal Bronze
+  WorldPalette(
+    paper: Color(0xFFF5F1E6),
+    paperDeep: Color(0xFFEAE3CF),
+    surface: Color(0xFFFFFDF7),
+    accent: Color(0xFFB8862D),
+    accentSoft: Color(0xFFF2E5C9),
+    line: Color(0xFFE3DAC3),
+  ),
+];
+
+WorldPalette worldPaletteFor(int worldIndex) =>
+    kWorldPalettes[worldIndex.clamp(0, kWorldPalettes.length - 1)];

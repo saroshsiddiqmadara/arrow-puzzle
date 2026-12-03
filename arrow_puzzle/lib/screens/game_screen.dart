@@ -10,6 +10,7 @@ import '../services/sound_service.dart';
 import '../ui/board_view.dart';
 import '../ui/controls.dart';
 import '../ui/theme.dart';
+import '../ui/win_celebration.dart';
 
 class GameScreen extends StatefulWidget {
   const GameScreen({super.key, required this.spec});
@@ -207,12 +208,14 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    final world = widget.spec.worldInfo;
+    final palette = worldPaletteFor(world.index);
     return Scaffold(
+      backgroundColor: palette.paper,
       body: SafeArea(
         child: AnimatedBuilder(
           animation: Listenable.merge([_game, _state]),
           builder: (context, _) {
-            final world = widget.spec.worldInfo;
             return Stack(
               children: [
                 Center(
@@ -260,6 +263,10 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                     ),
                   ),
                 ),
+                if (_game.status == GameStatus.won)
+                  Positioned.fill(
+                    child: WinConfettiOverlay(accent: world.accent),
+                  ),
                 if (_game.status != GameStatus.playing)
                   Positioned.fill(
                     child: _ResultOverlay(

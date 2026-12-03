@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../services/feedback_service.dart';
+import '../services/sound_service.dart';
 import 'theme.dart';
 
 class CircleIconButton extends StatelessWidget {
@@ -24,7 +26,13 @@ class CircleIconButton extends StatelessWidget {
       color: background,
       shape: const CircleBorder(side: BorderSide(color: AppColors.line)),
       child: InkWell(
-        onTap: onTap,
+        onTap: onTap == null
+            ? null
+            : () {
+                FeedbackService.button();
+                SoundService.play(Sfx.tap);
+                onTap!();
+              },
         customBorder: const CircleBorder(),
         child: SizedBox(
           width: size,
@@ -70,7 +78,13 @@ class ActionButton extends StatelessWidget {
       color: bg,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
-        onTap: onTap,
+        onTap: onTap == null
+            ? null
+            : () {
+                FeedbackService.button();
+                SoundService.play(Sfx.tap);
+                onTap!();
+              },
         borderRadius: BorderRadius.circular(18),
         child: Container(
           height: height,

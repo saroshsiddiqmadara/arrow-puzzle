@@ -1,0 +1,28 @@
+# Flutter / Dart
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+build/
+*.iml
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# iOS / macOS native
+Pods/
+.symlinks/
+ephemeral/
+Flutter.framework
+Flutter.podspec
+*.ipa
+*.xcarchive
+
+# Android
+.gradle/
+local.properties
+key.properties
+*.jks
+*.keystore
+
+# OS
+.DS_Store
