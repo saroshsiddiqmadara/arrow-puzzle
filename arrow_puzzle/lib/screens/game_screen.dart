@@ -11,6 +11,8 @@ import '../ui/ad_banner.dart';
 import '../services/sound_service.dart';
 import '../ui/board_view.dart';
 import '../ui/controls.dart';
+import '../ui/mascot_bubble.dart';
+import '../ui/mascots.dart';
 import '../ui/theme.dart';
 import '../ui/win_screen.dart';
 
@@ -35,6 +37,28 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   bool _revived = false;
   LevelReward? _reward;
 
+  Timer? _bubbleTimer;
+  Timer? _idleTimer;
+  int _bubbleCount = 0;
+  int _lineIndex = 0;
+  String? _bubbleText;
+  int _bubbleKey = 0;
+  bool _warnedLowHearts = false;
+  bool _saidNearlyDone = false;
+
+  static const List<String> _mascotLines = [
+    'Help me…',
+    'Save me!',
+    'Release me',
+    "Don't leave me here",
+    'So close…',
+    'I believe in you',
+    'Almost free',
+    'One more push',
+  ];
+
+  static const int _maxBubbles = 4;
+
   AppState get _state => AppState.instance;
 
   @override
@@ -44,6 +68,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     _game = GameController(widget.spec)..addListener(_onChanged);
     _state.load();
     _startClock();
+    _scheduleBubble(const Duration(seconds: 12));
   }
 
   @override
@@ -51,6 +76,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _hintTimer?.cancel();
     _clockTimer?.cancel();
+    _bubbleTimer?.cancel();
+    _idleTimer?.cancel();
     _watch.stop();
     _game
       ..removeListener(_onChanged)
@@ -97,7 +124,64 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     }
     if (_game.status == GameStatus.lost) {
       _stopClock();
+      _bubbleTimer?.cancel();
+      _idleTimer?.cancel();
+      return;
     }
+    _reactToBoard();
+  }
+
+  /// Context beats the clock: she speaks when something happens, not only on
+  /// the timer.
+  void _reactToBoard() {
+    if (_game.status != GameStatus.playing) return;
+
+    if (_game.lives <= 1 && !_warnedLowHearts) {
+      _warnedLowHearts = true;
+      _speak('Careful…');
+      return;
+    }
+    if (_game.remaining <= 1 && !_saidNearlyDone) {
+      _saidNearlyDone = true;
+      _speak('Release me');
+      return;
+    }
+
+    _idleTimer?.cancel();
+    _idleTimer = Timer(const Duration(seconds: 45), () {
+      if (!mounted || _game.status != GameStatus.playing) return;
+      _speak('Are you still there?');
+    });
+  }
+
+  void _scheduleBubble(Duration delay) {
+    _bubbleTimer?.cancel();
+    _bubbleTimer = Timer(delay, () {
+      if (!mounted || _game.status != GameStatus.playing) return;
+      if (_bubbleCount >= _maxBubbles) return;
+      _speak(_nextLine());
+      _scheduleBubble(const Duration(seconds: 28));
+    });
+  }
+
+  String _nextLine() {
+    final line = _mascotLines[_lineIndex % _mascotLines.length];
+    _lineIndex++;
+    return line;
+  }
+
+  void _speak(String line) {
+    if (!mounted || _bubbleText != null) return;
+    setState(() {
+      _bubbleText = line;
+      _bubbleKey++;
+      _bubbleCount++;
+    });
+  }
+
+  void _clearBubble() {
+    if (!mounted) return;
+    setState(() => _bubbleText = null);
   }
 
   Future<void> _recordWin() async {
@@ -263,6 +347,17 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                     ),
                   ),
                 ),
+                if (_bubbleText != null)
+                  Positioned(
+                    top: 66,
+                    right: 14,
+                    child: MascotBubble(
+                      key: ValueKey(_bubbleKey),
+                      text: _bubbleText!,
+                      accent: world.accent,
+                      onDone: _clearBubble,
+                    ),
+                  ),
                 if (_game.status == GameStatus.won)
                   Positioned.fill(
                     child: WinScreen(
@@ -337,10 +432,12 @@ class _TopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final world = spec.worldInfo;
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         SizedBox(
-          width: 92,
+          width: 44,
           child: Align(
             alignment: Alignment.centerLeft,
             child: CircleIconButton(
@@ -351,6 +448,7 @@ class _TopBar extends StatelessWidget {
         ),
         Expanded(
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
               Text(
                 spec.label,
@@ -383,14 +481,19 @@ class _TopBar extends StatelessWidget {
                   ),
                 ],
               ),
+              const SizedBox(height: 4),
+              LivesRow(lives: game.lives, max: spec.lives),
             ],
           ),
         ),
         SizedBox(
-          width: 92,
+          width: 44,
           child: Align(
             alignment: Alignment.centerRight,
-            child: LivesRow(lives: game.lives, max: spec.lives),
+            child: MascotAvatar(
+              asset: Mascots.portrait(world.index),
+              accent: accent,
+            ),
           ),
         ),
       ],
