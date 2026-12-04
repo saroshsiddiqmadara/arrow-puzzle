@@ -43,8 +43,15 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   int _lineIndex = 0;
   String? _bubbleText;
   int _bubbleKey = 0;
-  bool _warnedLowHearts = false;
   bool _saidNearlyDone = false;
+  int _lastLives = 0;
+  int _heartLine = 0;
+
+  static const List<String> _heartLines = [
+    'Play carefully!',
+    'That one was blocked.',
+    'Careful — a blocked arrow costs a heart.',
+  ];
 
   static const List<String> _mascotLines = [
     'Help me…',
@@ -57,7 +64,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     'One more push',
   ];
 
-  static const int _maxBubbles = 4;
+  static const int _maxBubbles = 6;
 
   AppState get _state => AppState.instance;
 
@@ -68,7 +75,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     _game = GameController(widget.spec)..addListener(_onChanged);
     _state.load();
     _startClock();
-    _scheduleBubble(const Duration(seconds: 12));
+    _lastLives = _game.lives;
+    _scheduleBubble(const Duration(seconds: 8));
   }
 
   @override
@@ -136,9 +144,17 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   void _reactToBoard() {
     if (_game.status != GameStatus.playing) return;
 
-    if (_game.lives <= 1 && !_warnedLowHearts) {
-      _warnedLowHearts = true;
-      _speak('Careful…');
+    if (_game.lives < _lastLives) {
+      _lastLives = _game.lives;
+      final left = _game.lives;
+      final tail = left <= 0
+          ? ''
+          : left == 1
+          ? ' Last heart.'
+          : ' $left hearts left.';
+      final line = _heartLines[_heartLine % _heartLines.length];
+      _heartLine++;
+      _speak('$line$tail', force: true);
       return;
     }
     if (_game.remaining <= 1 && !_saidNearlyDone) {
@@ -160,7 +176,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       if (!mounted || _game.status != GameStatus.playing) return;
       if (_bubbleCount >= _maxBubbles) return;
       _speak(_nextLine());
-      _scheduleBubble(const Duration(seconds: 28));
+      _scheduleBubble(const Duration(seconds: 18));
     });
   }
 
@@ -170,12 +186,13 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     return line;
   }
 
-  void _speak(String line) {
-    if (!mounted || _bubbleText != null) return;
+  void _speak(String line, {bool force = false}) {
+    if (!mounted) return;
+    if (_bubbleText != null && !force) return;
     setState(() {
       _bubbleText = line;
       _bubbleKey++;
-      _bubbleCount++;
+      if (!force) _bubbleCount++;
     });
   }
 

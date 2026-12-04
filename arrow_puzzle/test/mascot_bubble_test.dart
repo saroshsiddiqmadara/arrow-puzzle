@@ -64,8 +64,8 @@ void main() {
 
     expect(find.byType(MascotBubble), findsNothing);
 
-    await tester.pump(const Duration(seconds: 13));
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(seconds: 8));
+    await tester.pump(const Duration(milliseconds: 600));
 
     expect(find.byType(MascotBubble), findsOneWidget);
 
@@ -94,5 +94,33 @@ void main() {
     expect(hearts.top, greaterThan(clock.bottom));
     expect(hearts.center.dx, closeTo(clock.center.dx, 24));
     expect(avatar.center.dx, greaterThan(clock.center.dx));
+  });
+
+  testWidgets('a lost heart pops a caution bubble', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(home: GameScreen(spec: LevelSpec.forLevel(1))),
+    );
+    await tester.pump();
+
+    final board = tester.widget<BoardView>(find.byType(BoardView));
+    final blocked = board.game.arrows.firstWhere(
+      (a) => !board.game.canEscape(a),
+    );
+    board.game.tap(blocked);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 3));
+
+    expect(find.byType(MascotBubble), findsOneWidget);
+    final texts = tester
+        .widgetList<RichText>(find.byType(RichText))
+        .map((r) => (r.text as TextSpan).toPlainText())
+        .join(' ');
+    expect(texts.toLowerCase().contains('careful'), isTrue);
+
+    await tester.pump(const Duration(seconds: 5));
   });
 }
