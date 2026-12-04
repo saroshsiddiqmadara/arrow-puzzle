@@ -21,19 +21,25 @@ void main() {
       ),
     );
 
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 120));
-
     String drawn() {
       final rich = tester.widget<RichText>(find.byType(RichText).first);
       final span = rich.text as TextSpan;
       return (span.children!.first as TextSpan).text ?? '';
     }
 
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+
+    // the bubble lands first and holds a beat before typing
+    expect(drawn(), '');
+
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pump(const Duration(milliseconds: 150));
     final early = drawn();
+    expect(early.length, greaterThan(0));
     expect(early.length, lessThan(9));
 
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 700));
     expect(drawn(), 'Save me!');
 
     // hold, then fade out

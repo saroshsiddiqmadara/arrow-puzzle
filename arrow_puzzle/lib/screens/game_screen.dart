@@ -223,12 +223,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       final ok = await _state.useWalletHint();
       if (!ok || !mounted) return;
       if (!_game.revealHint()) return;
-    } else if (_state.coins >= 40) {
-      final ok = await _state.spendCoins(40);
-      if (!ok || !mounted) return;
-      if (!_game.revealHint()) return;
     } else {
-      _toast('Need 40 coins or a wallet hint. Dailies and duels pay coins.');
       return;
     }
 
@@ -286,12 +281,6 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       MaterialPageRoute(
         builder: (_) => GameScreen(spec: LevelSpec.forLevel(next)),
       ),
-    );
-  }
-
-  void _toast(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
     );
   }
 
@@ -518,12 +507,11 @@ class _Actions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final canHint = game.status == GameStatus.playing;
-    final hintLabel = game.hints > 0
-        ? 'Hint · ${game.hints}'
-        : state.hintWallet > 0
-        ? 'Hint · ${state.hintWallet}'
-        : 'Hint';
+    final available = game.hints > 0
+        ? game.hints
+        : (state.hintWallet > 0 ? state.hintWallet : 0);
+    final canHint = game.status == GameStatus.playing && available > 0;
+    final hintLabel = available > 0 ? 'Hint · $available' : 'No hints';
 
     return Row(
       children: [

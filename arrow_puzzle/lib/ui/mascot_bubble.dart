@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../services/sound_service.dart';
+
 /// A speech bubble that pops out of the world mascot and types its line once,
 /// character by character.
 ///
@@ -16,7 +18,8 @@ class MascotBubble extends StatefulWidget {
     required this.onDone,
     this.maxWidth = 236,
     this.hold = const Duration(milliseconds: 2400),
-    this.typeSpeed = const Duration(milliseconds: 35),
+    this.typeSpeed = const Duration(milliseconds: 48),
+    this.typeDelay = const Duration(milliseconds: 420),
   });
 
   final String text;
@@ -25,6 +28,7 @@ class MascotBubble extends StatefulWidget {
   final double maxWidth;
   final Duration hold;
   final Duration typeSpeed;
+  final Duration typeDelay;
 
   @override
   State<MascotBubble> createState() => _MascotBubbleState();
@@ -49,6 +53,17 @@ class _MascotBubbleState extends State<MascotBubble>
       reverseDuration: const Duration(milliseconds: 180),
     );
     _enter.forward();
+    SoundService.play(Sfx.bubble);
+    _startTypingLater();
+  }
+
+  /// A beat after the bubble lands, so the pop reads before the text starts.
+  void _startTypingLater() {
+    _holdTimer = Timer(widget.typeDelay, _startTyping);
+  }
+
+  void _startTyping() {
+    if (!mounted) return;
     _typeTimer = Timer.periodic(widget.typeSpeed, (timer) {
       if (!mounted) {
         timer.cancel();
