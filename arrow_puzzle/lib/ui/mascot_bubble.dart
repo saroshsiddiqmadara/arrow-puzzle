@@ -5,11 +5,12 @@ import 'package:flutter/material.dart';
 
 import '../services/sound_service.dart';
 
-/// A speech bubble that pops out of the world mascot and types its line once,
+/// A speech bubble that pops out of a mascot and types its line once,
 /// character by character.
 ///
-/// The bubble fades and scales in over 220ms, reveals the text a glyph at a
-/// time, holds for [hold], then fades out and calls [onDone].
+/// The bubble fades and scales in over 220ms, waits [typeDelay], reveals the
+/// text a glyph at a time, then either holds and fades out on its own or, with
+/// [autoDismiss] false, stays until the parent rebuilds it.
 class MascotBubble extends StatefulWidget {
   const MascotBubble({
     super.key,
@@ -20,6 +21,9 @@ class MascotBubble extends StatefulWidget {
     this.hold = const Duration(milliseconds: 2400),
     this.typeSpeed = const Duration(milliseconds: 48),
     this.typeDelay = const Duration(milliseconds: 420),
+    this.autoDismiss = true,
+    this.tailInset = 20,
+    this.textSize = 14.5,
   });
 
   final String text;
@@ -29,6 +33,11 @@ class MascotBubble extends StatefulWidget {
   final Duration hold;
   final Duration typeSpeed;
   final Duration typeDelay;
+  final bool autoDismiss;
+
+  /// Distance from the bubble's right edge to the tail.
+  final double tailInset;
+  final double textSize;
 
   @override
   State<MascotBubble> createState() => _MascotBubbleState();
@@ -54,14 +63,10 @@ class _MascotBubbleState extends State<MascotBubble>
     );
     _enter.forward();
     SoundService.play(Sfx.bubble);
-    _startTypingLater();
-  }
-
-  /// A beat after the bubble lands, so the pop reads before the text starts.
-  void _startTypingLater() {
     _holdTimer = Timer(widget.typeDelay, _startTyping);
   }
 
+  /// A beat after the bubble lands, so the pop reads before the text starts.
   void _startTyping() {
     if (!mounted) return;
     _typeTimer = Timer.periodic(widget.typeSpeed, (timer) {
@@ -71,7 +76,9 @@ class _MascotBubbleState extends State<MascotBubble>
       }
       if (_shown >= widget.text.length) {
         timer.cancel();
-        _holdTimer = Timer(widget.hold, _dismiss);
+        if (widget.autoDismiss) {
+          _holdTimer = Timer(widget.hold, _dismiss);
+        }
         return;
       }
       setState(() => _shown++);
@@ -112,7 +119,7 @@ class _MascotBubbleState extends State<MascotBubble>
               offset: Offset(0, (1 - t) * 8),
               child: Transform.scale(
                 scale: 0.88 + 0.12 * t,
-                alignment: Alignment.bottomRight,
+                alignment: Alignment.bottomCenter,
                 child: child,
               ),
             ),
@@ -123,7 +130,7 @@ class _MascotBubbleState extends State<MascotBubble>
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Padding(
-              padding: const EdgeInsets.only(right: 20),
+              padding: EdgeInsets.only(right: widget.tailInset),
               child: CustomPaint(
                 size: const Size(16, 9),
                 painter: _TailPainter(_ink, widget.accent),
@@ -152,9 +159,9 @@ class _MascotBubbleState extends State<MascotBubble>
                     children: [
                       TextSpan(
                         text: shownText,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: Colors.white,
-                          fontSize: 14.5,
+                          fontSize: widget.textSize,
                           height: 1.25,
                           fontWeight: FontWeight.w600,
                           letterSpacing: 0.1,
@@ -165,7 +172,7 @@ class _MascotBubbleState extends State<MascotBubble>
                           text: '\u258f',
                           style: TextStyle(
                             color: widget.accent,
-                            fontSize: 14.5,
+                            fontSize: widget.textSize,
                             fontWeight: FontWeight.w700,
                           ),
                         ),

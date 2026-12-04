@@ -9,6 +9,7 @@ import '../ui/controls.dart';
 import '../ui/daily_reward_card.dart';
 import '../ui/shape_preview.dart';
 import '../ui/theme.dart';
+import '../ui/tutorial_sheet.dart';
 import '../ui/world_medallion.dart';
 import 'daily_screen.dart';
 import 'duel_hub_screen.dart';
@@ -333,8 +334,23 @@ class _HomeScreenState extends State<HomeScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
-      builder: (context) => const _HelpSheet(),
+      builder: (context) => TutorialSheet(
+        onClose: () => Navigator.of(context).pop(),
+      ),
     ).then((_) => _state.markTutorialSeen());
+  }
+
+  void _showRules() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      showDragHandle: true,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (context) => const _HelpSheet(),
+    );
   }
 
   void _showSettings() {
@@ -346,7 +362,8 @@ class _HomeScreenState extends State<HomeScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
-      builder: (context) => _SettingsSheet(onHowToPlay: _showHelp),
+      builder: (context) =>
+          _SettingsSheet(onHowToPlay: _showHelp, onRules: _showRules),
     );
   }
 }
@@ -1050,9 +1067,10 @@ class _CountChip extends StatelessWidget {
 }
 
 class _SettingsSheet extends StatelessWidget {
-  const _SettingsSheet({required this.onHowToPlay});
+  const _SettingsSheet({required this.onHowToPlay, required this.onRules});
 
   final VoidCallback onHowToPlay;
+  final VoidCallback onRules;
 
   @override
   Widget build(BuildContext context) {
@@ -1102,6 +1120,17 @@ class _SettingsSheet extends StatelessWidget {
                 onTap: () {
                   Navigator.of(context).pop();
                   onHowToPlay();
+                },
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.list_alt_rounded),
+                title: const Text('Full rules'),
+                subtitle: const Text('Stars, coins, dailies and duels'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  onRules();
                 },
               ),
               ListTile(
