@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "skills": {
+    "local-skill-a19ac6b2-e96f-4fe3-8919-a5a2f3da4b82": {
+      "skillId": "local-skill-a19ac6b2-e96f-4fe3-8919-a5a2f3da4b82",
+      "versionId": "2",
+      "slug": "flutter-ui-verification-loop",
+      "name": "Flutter UI verification loop",
+      "version": 2,
+      "bundleSha256": "9cf769b8fc1bf04e8d5112657a49089c29c3925aa980ad513297eb2a7e6949a8",
+      "receiptId": "3e41ceca-9221-411b-a7d8-24fc0bd81de1",
+      "files": {
+        "SKILL.md": "c5ad947af5c560aebb0cf9cad5ad20d38be2f1567d64d2c0e211f264c13d9883"
+      },
+      "description": "Runs the full verification loop for Flutter UI changes: test, analyze, then prove the result on an iOS simulator or with off-screen renders at three phone sizes. Use after any UI edit that must be shown working and looking correct."
+    },
+    "local-skill-f118e5b4-b9ef-4760-b32a-83c5c1ec873e": {
+      "skillId": "local-skill-f118e5b4-b9ef-4760-b32a-83c5c1ec873e",
+      "versionId": "1",
+      "slug": "flutter-store-release-builds",
+      "name": "Flutter store release builds",
+      "version": 1,
+      "bundleSha256": "0fb2d395675d9bb05900346f4738ab15133389140784fa39fde1e3d63af72087",
+      "receiptId": "6b189f9d-c82f-43c4-90da-b7aabec4319d",
+      "files": {
+        "SKILL.md": "2aaae03d7f156393bd35b6c7d0c22dfaaf50b49136c5dc22571160e35e0e293d"
+      },
+      "description": "Builds signed, obfuscated Flutter release artifacts (Android AAB/APK and iOS TestFlight IPA) and verifies them before store upload. Use when asked to generate an Android release bundle or upload a build to TestFlight."
+    }
+  }
+}

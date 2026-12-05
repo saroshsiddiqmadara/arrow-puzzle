@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arrow Girls: Beauty Puzzle — Privacy Policy</title>
+<style>
+  :root { color-scheme: light; }
+  body {
+    margin: 0;
+    background: #F7F3EB;
+    color: #1F2A44;
+    font: 16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  main { max-width: 720px; margin: 0 auto; padding: 56px 24px 88px; }
+  .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 40px; }
+  .mark {
+    width: 42px; height: 42px; border-radius: 12px; background: #1F2A44;
+    display: grid; place-items: center; color: #F7F3EB; font-weight: 800; font-size: 20px;
+  }
+  .name { font-weight: 800; letter-spacing: .12em; font-size: 13px; color: #48536B; }
+  h1 { font-size: 34px; line-height: 1.15; margin: 0 0 8px; letter-spacing: -0.02em; }
+  .updated { color: #9AA0AE; font-size: 13px; margin-bottom: 36px; }
+  h2 { font-size: 18px; margin: 36px 0 10px; }
+  p, li { color: #48536B; }
+  ul { padding-left: 20px; }
+  li { margin: 6px 0; }
+  a { color: #E0663F; }
+  .card {
+    background: #FFFDF9; border: 1px solid #E4DDD0; border-radius: 16px;
+    padding: 20px 22px; margin: 28px 0;
+  }
+  code { background: #EFE8DB; padding: 1px 6px; border-radius: 5px; font-size: 14px; }
+  footer { margin-top: 48px; color: #9AA0AE; font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">
+    <div class="mark">↗</div>
+    <div class="name">ARROW GIRLS</div>
+  </div>
+
+  <h1>Privacy Policy</h1>
+  <div class="updated">Last updated: 3 December 2026</div>
+
+  <p>
+    Arrow Girls: Beauty Puzzle is a puzzle game. It has no accounts and no
+    analytics. It shows ads through Google AdMob, which uses a device
+    advertising identifier. This page explains exactly what the app does with
+    information.
+  </p>
+
+  <div class="card">
+    <strong>The short version.</strong> Your progress stays on your device. When
+    you play an online duel, the game sends a random session id, the board seed
+    and your cleared-arrow count to a game server so the other player sees your
+    progress. That data lives in memory for the length of the match, is never
+    written to a database or a log, and is gone within minutes. Ads are served
+    by Google AdMob, which receives your device's advertising identifier and
+    basic device and connection details so it can pick and measure an ad. We do
+    not sell your data.
+  </div>
+
+  <h2>What is stored on your device</h2>
+  <p>Arrow Girls: Beauty Puzzle keeps a small amount of game data locally, using the
+  device's standard app storage:</p>
+  <ul>
+    <li>Level progress: which levels you cleared, stars, crowns, best times</li>
+    <li>Coins, hint count, and daily-challenge streak</li>
+    <li>Your sound and haptics settings</li>
+    <li>Online win and loss counts, and your best online time</li>
+  </ul>
+  <p>
+    This data never leaves your device unless you back up the device yourself.
+    Uninstalling the app deletes it. Clearing the app's storage resets it.
+  </p>
+
+  <h2>Online duels</h2>
+  <p>
+    Online play is optional. When you start a duel, the app opens a WebSocket
+    connection to a game server and exchanges:
+  </p>
+  <ul>
+    <li>a randomly generated session id for that connection, created fresh each time</li>
+    <li>a room code and a board seed, so both players get the same puzzle</li>
+    <li>a count of arrows you have cleared and hearts you have left</li>
+    <li>who finished first, so the winner can be decided</li>
+  </ul>
+  <p>
+    The server holds this in memory only. There is no database, no user profile,
+    and no log of who played. Rooms are discarded minutes after a match ends,
+    and restarting the server erases everything. None of it can be tied back to
+    you: there is no username, email, device identifier, or IP-based profile
+    stored anywhere by the game.
+  </p>
+  <p>
+    Like any internet connection, the server necessarily receives your IP
+    address to route traffic. Arrow Girls: Beauty Puzzle does not log it, store it, or use it
+    for anything beyond delivering the messages during the match.
+  </p>
+
+  <h2>Advertising</h2>
+  <p>
+    Ads are provided by Google AdMob. The app uses banner ads and, if you choose
+    to watch one, a rewarded video that grants extra hearts. To serve and measure
+    an ad, the Google Mobile Ads SDK may collect and share:
+  </p>
+  <ul>
+    <li>your device's advertising identifier (Android Advertising ID)</li>
+    <li>device and app details, such as model, operating-system version and the app version</li>
+    <li>your IP address, which also gives an approximate, city-level location</li>
+    <li>which ads were shown and whether you interacted with them</li>
+  </ul>
+  <p>
+    This data is handled by Google under its own privacy policy:
+    <a href="https://policies.google.com/technologies/partner-sites">policies.google.com/technologies/partner-sites</a>.
+    Where the law requires it, the app asks for your consent before serving
+    personalised ads.
+  </p>
+  <p>
+    You stay in control of the identifier. On Android you can open
+    Settings → Google → Ads and delete or reset your advertising ID, or opt out
+    of personalised advertising. Rewarded ads are always optional: the game never
+    forces you to watch one, and it still works with ads blocked or unavailable.
+  </p>
+
+  <h2>What the app does not do</h2>
+  <ul>
+    <li>No account, sign-up, email, or password</li>
+    <li>No analytics or crash-reporting SDKs of our own</li>
+    <li>No access to contacts, photos, files, location, microphone, or camera</li>
+    <li>No selling of your personal data</li>
+  </ul>
+
+  <h2>Permissions</h2>
+  <ul>
+    <li><code>INTERNET</code> — online duels and loading ads.</li>
+    <li><code>com.google.android.gms.permission.AD_ID</code> — lets the ads SDK
+      read the advertising identifier. You can reset or delete it in Android
+      settings at any time.</li>
+    <li><code>POST_NOTIFICATIONS</code> — only if you turn on the daily
+      reminder. Notifications are scheduled by your own device; no push service
+      is involved and nothing is sent anywhere.</li>
+    <li><code>RECEIVE_BOOT_COMPLETED</code> — lets the reminder survive a
+      restart, again only when the reminder is on.</li>
+    <li><code>VIBRATE</code> — haptic feedback, if you leave haptics on.</li>
+  </ul>
+  <p>The game itself works offline; only online duels and ads need a connection.</p>
+
+  <h2>Daily reminder</h2>
+  <p>
+    The reminder is off by default. If you turn it on, the app asks Android for
+    notification permission and schedules a local notification for 19:00 each
+    day, two weeks ahead. Turning it off cancels them. No reminder content
+    leaves your device.
+  </p>
+
+  <h2>Children</h2>
+  <p>
+    The game is made for a general audience and is not directed at children under
+    13. We do not knowingly collect personal information from children. Ads are
+    served by Google AdMob, which does not serve personalised ads to users it
+    knows to be children. If you believe a child has provided personal data,
+    contact us and we will act on it.
+  </p>
+
+  <h2>Your choices</h2>
+  <ul>
+    <li>Play entirely offline: skip the Duel → Online entry and nothing is transmitted.</li>
+    <li>Limit ad personalisation: Android Settings → Google → Ads.</li>
+    <li>Erase local data: Settings → Reset progress, or uninstall the app.</li>
+  </ul>
+
+  <h2>Changes to this policy</h2>
+  <p>
+    If a future version adds a feature that changes how data is handled — for
+    example analytics or a ranked ladder with stored history — this page will be
+    updated before that version ships, and the date at the top will change.
+  </p>
+
+  <h2>Contact</h2>
+  <p>
+    Questions about this policy: <a href="mailto:hello@whispercar.com">hello@whispercar.com</a>
+  </p>
+
+  <footer>
+    Arrow Girls: Beauty Puzzle · com.arrowpuzzle.beautypuzzle.app
+  </footer>
+</main>
+</body>
+</html>

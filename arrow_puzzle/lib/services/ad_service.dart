@@ -2,7 +2,11 @@ import 'dart:ui' show VoidCallback;
 
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
-/// Central AdMob service managing all ad formats.
+/// Central AdMob service.
+///
+/// Two formats only: a banner on the game screen, and one rewarded video for
+/// an extra heart. Nothing else is ever loaded, so a single tap can never
+/// produce a second full-screen ad.
 class AdService {
   AdService._internal();
   static final AdService _instance = AdService._internal();
@@ -39,12 +43,10 @@ class AdService {
     }
   }
 
-  /// Call once at startup: initialize the SDK, then preload ads.
+  /// Call once at startup: initialize the SDK, then preload the video.
   Future<void> bootstrap() async {
     await initialize();
     if (!_mobileAdsReady) return;
-    loadAppOpen();
-    loadInterstitial();
     loadRewarded();
   }
 
@@ -58,14 +60,9 @@ class AdService {
         onAdLoaded: (_) => _bannerIsLoaded = true,
         onAdFailedToLoad: (Ad ad, LoadAdError err) {
           print('Banner ad failed: $err');
-          _bannerIsLoaded = false;
         },
-        onAdOpened: (_) {},
-        onAdClosed: (_) {},
-        onAdImpression: (_) {},
       ),
-    );
-    _bannerAd!.load();
+    )..load();
   }
 
   BannerAd? get banner => _bannerAd;
@@ -78,89 +75,19 @@ class AdService {
   }
 
   // ============================================================
-  // Interstitial
-  // ============================================================
-  InterstitialAd? _interstitialAd;
-  bool _interstitialIsLoading = true;
-
-  static const String _interstitialAdUnitId = 'ca-app-pub-6490979942255437/8061575302';
-
-  bool _interstitialInitialized = false;
-
-  void initializeInterstitial() {
-    if (_interstitialInitialized) return;
-    _interstitialInitialized = true;
-  }
-
-  void loadInterstitial() {
-    if (_interstitialAd != null && !_interstitialIsLoading) return;
-    // Ignore the return value (Future<void>); ad assigned via callback
-    InterstitialAd.load(
-      adUnitId: _interstitialAdUnitId,
-      request: const AdRequest(),
-      adLoadCallback: InterstitialAdLoadCallback(
-        onAdLoaded: (InterstitialAd ad) {
-          _interstitialAd = ad;
-          _interstitialIsLoading = false;
-        },
-        onAdFailedToLoad: (LoadAdError err) {
-          print('Interstitial failed to load: $err');
-          _interstitialAd?.dispose();
-          _interstitialAd = null;
-          _interstitialIsLoading = false;
-        },
-      ),
-    );
-  }
-
-  bool get interstitialIsLoading => _interstitialIsLoading;
-
-  void showInterstitialIfReady({VoidCallback? onDone}) {
-    final ad = _interstitialAd;
-    if (ad == null) {
-      onDone?.call();
-      loadInterstitial();
-      return;
-    }
-    _interstitialAd = null;
-    _interstitialIsLoading = true;
-    ad.fullScreenContentCallback = FullScreenContentCallback(
-      onAdDismissedFullScreenContent: (ad) {
-        ad.dispose();
-        loadInterstitial();
-        onDone?.call();
-      },
-      onAdFailedToShowFullScreenContent: (ad, _) {
-        ad.dispose();
-        loadInterstitial();
-        onDone?.call();
-      },
-    );
-    ad.show();
-  }
-
-  void disposeInterstitial() {
-    _interstitialAd?.dispose();
-    _interstitialAd = null;
-    _interstitialIsLoading = true;
-  }
-
-  // ============================================================
-  // Rewarded
+  // Rewarded video — the only full-screen ad in the app
   // ============================================================
   RewardedAd? _rewardedAd;
 
-  static const String _rewardedAdUnitId = 'ca-app-pub-6490979942255437/7678431926';
+  static const String _rewardedAdUnitId =
+      'ca-app-pub-6490979942255437/7678431926';
 
-  bool _rewardedInitialized = false;
-
-  void initializeRewarded() {
-    if (_rewardedInitialized) return;
-    _rewardedInitialized = true;
-  }
+  /// True while a video is on screen. Blocks a second request from a double
+  /// tap or a queued callback.
+  bool _fullScreenBusy = false;
 
   void loadRewarded() {
-    if (_rewardedAd != null) return;
+    if (_rewardedAd != null || _fullScreenBusy) return;
     // Ignore return value (Future<void>); ad assigned via callback
     RewardedAd.load(
       adUnitId: _rewardedAdUnitId,
@@ -177,83 +104,65 @@ class AdService {
 
   RewardedAd? get rewarded => _rewardedAd;
   bool get hasRewarded => _rewardedAd != null;
+  bool get fullScreenBusy => _fullScreenBusy;
 
+  /// Shows exactly one rewarded video.
+  ///
+  /// [onEarned] fires once, from the SDK's reward callback. [onClosed] fires
+  /// when the video is gone, whether or not a reward was granted.
+  /// [onUnavailable] fires when no video is ready, so the caller can say so
+  /// instead of leaving a dead button.
   void showRewarded({
     required VoidCallback onEarned,
     VoidCallback? onClosed,
+    VoidCallback? onUnavailable,
   }) {
+    if (_fullScreenBusy) {
+      onUnavailable?.call();
+      return;
+    }
     final ad = _rewardedAd;
     if (ad == null) {
       loadRewarded();
-      onClosed?.call();
+      onUnavailable?.call();
       return;
     }
+
+    _fullScreenBusy = true;
     _rewardedAd = null;
+    var earned = false;
+
     ad.fullScreenContentCallback = FullScreenContentCallback(
       onAdDismissedFullScreenContent: (ad) {
         ad.dispose();
+        _fullScreenBusy = false;
         loadRewarded();
         onClosed?.call();
       },
       onAdFailedToShowFullScreenContent: (ad, _) {
         ad.dispose();
+        _fullScreenBusy = false;
         loadRewarded();
         onClosed?.call();
       },
     );
-    ad.show(onUserEarnedReward: (_, _) => onEarned());
+    ad.show(
+      onUserEarnedReward: (_, _) {
+        if (earned) return;
+        earned = true;
+        onEarned();
+      },
+    );
   }
 
   void disposeRewarded() {
     _rewardedAd?.dispose();
     _rewardedAd = null;
-  }
-
-  // ============================================================
-  // App Open
-  // ============================================================
-  AppOpenAd? _appOpenAd;
-  bool _appOpenIsLoading = false;
-
-  static const String _appOpenAdUnitId = 'ca-app-pub-6490979942255437/7870003613';
-
-  bool _appOpenInitialized = false;
-
-  void initializeAppOpen() {
-    if (_appOpenInitialized) return;
-    _appOpenInitialized = true;
-  }
-
-  void loadAppOpen() {
-    if (_appOpenAd != null && !_appOpenIsLoading) return;
-    // Ignore return value (Future<void>); ad assigned via callback
-    AppOpenAd.load(
-      adUnitId: _appOpenAdUnitId,
-      request: const AdRequest(),
-      adLoadCallback: AppOpenAdLoadCallback(
-        onAdLoaded: (AppOpenAd ad) {
-          _appOpenAd = ad;
-          _appOpenIsLoading = false;
-        },
-        onAdFailedToLoad: (LoadAdError err) {
-          print('App open ad failed to load: $err');
-          _appOpenAd = null;
-          _appOpenIsLoading = false;
-        },
-      ),
-    );
-  }
-
-  void disposeAppOpen() {
-    _appOpenAd?.dispose();
-    _appOpenAd = null;
-    _appOpenIsLoading = false;
+    _fullScreenBusy = false;
   }
 
   void dispose() {
     disposeBanner();
-    disposeInterstitial();
     disposeRewarded();
-    disposeAppOpen();
   }
 }

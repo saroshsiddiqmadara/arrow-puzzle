@@ -35,6 +35,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   int _finalMs = 0;
   bool _recorded = false;
   bool _revived = false;
+  bool _revivePending = false;
   LevelReward? _reward;
 
   Timer? _bubbleTimer;
@@ -270,18 +271,41 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   }
 
   void _onRevive() {
-    if (_revived || _game.status != GameStatus.lost) return;
-    AdService().showRewarded(
+    if (_revived || _revivePending || _game.status != GameStatus.lost) return;
+    final ads = AdService();
+    if (!ads.hasRewarded) {
+      ads.loadRewarded();
+      _toast('The video is still loading — try again in a moment.');
+      return;
+    }
+    setState(() => _revivePending = true);
+    ads.showRewarded(
       onEarned: () {
         if (!mounted) return;
         setState(() {
+          _revivePending = false;
           _revived = true;
           _recorded = false;
         });
         _game.revive(hearts: 2);
         _startClock();
       },
+      onClosed: () {
+        if (mounted) setState(() => _revivePending = false);
+      },
+      onUnavailable: () {
+        if (mounted) setState(() => _revivePending = false);
+      },
     );
+  }
+
+  void _toast(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
+      );
   }
 
   void _restart() {
@@ -293,6 +317,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     _finalMs = 0;
     _recorded = false;
     _revived = false;
+    _revivePending = false;
     setState(() => _reward = null);
     _game.restart();
     _startClock();
@@ -408,7 +433,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                       primaryLabel: 'Try again',
                       onSecondary: () => Navigator.of(context).pop(),
                       secondaryLabel: 'Back home',
-                      onRevive: !_revived ? _onRevive : null,
+                      onRevive: !_revived && !_revivePending
+                          ? _onRevive
+                          : null,
                     ),
                   ),
               ],
