@@ -66,6 +66,14 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
   static const int _maxBubbles = 6;
 
+  /// One-time coaching the first time a mechanic shows up. Levels are fixed,
+  /// so these land on the exact board that introduces each idea.
+  static const Map<int, String> _mechanicLines = {
+    15: 'Cracked arrows take two taps.',
+    45: 'Some arrows leave backward too.',
+    105: 'Stones never move. Work around them.',
+  };
+
   AppState get _state => AppState.instance;
 
   @override
@@ -77,6 +85,12 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     _startClock();
     _lastLives = _game.lives;
     _scheduleBubble(const Duration(seconds: 8));
+    final intro = _mechanicLines[widget.spec.number];
+    if (intro != null) {
+      Timer(const Duration(milliseconds: 1400), () {
+        if (mounted) _speak(intro, force: true);
+      });
+    }
   }
 
   @override
@@ -305,6 +319,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final world = widget.spec.worldInfo;
     final palette = worldPaletteFor(world.index);
+    final avatar = _state.equippedCast >= 0
+        ? Mascots.cast(_state.equippedCast)
+        : Mascots.portrait(world.index);
     return Scaffold(
       backgroundColor: palette.paper,
       bottomNavigationBar: const AdBanner(),
@@ -326,6 +343,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                             spec: widget.spec,
                             accent: world.accent,
                             elapsedMs: _elapsedMs,
+                            avatar: avatar,
                           ),
                           const SizedBox(height: 10),
                           Expanded(
@@ -422,12 +440,14 @@ class _TopBar extends StatelessWidget {
     required this.spec,
     required this.accent,
     required this.elapsedMs,
+    required this.avatar,
   });
 
   final GameController game;
   final LevelSpec spec;
   final Color accent;
   final int elapsedMs;
+  final String avatar;
 
   String _format(int ms) {
     final total = ms ~/ 1000;
@@ -438,7 +458,6 @@ class _TopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final world = spec.worldInfo;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -497,7 +516,7 @@ class _TopBar extends StatelessWidget {
           child: Align(
             alignment: Alignment.centerRight,
             child: MascotAvatar(
-              asset: Mascots.portrait(world.index),
+              asset: avatar,
               accent: accent,
             ),
           ),

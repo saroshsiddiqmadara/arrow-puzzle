@@ -29,11 +29,23 @@ class ArrowGlyph extends StatelessWidget {
     required this.dir,
     required this.color,
     required this.size,
+    this.cracked = false,
+    this.chipped = false,
+    this.doubleHeaded = false,
   });
 
   final ArrowDir dir;
   final Color color;
   final double size;
+
+  /// A cracked arrow: always shows a hairline fracture, then a broken one.
+  final bool cracked;
+
+  /// A cracked arrow after its first tap: duller, with a visible fracture.
+  final bool chipped;
+
+  /// Shows a second head at the base so the backwards exit reads.
+  final bool doubleHeaded;
 
   @override
   Widget build(BuildContext context) {
@@ -41,16 +53,30 @@ class ArrowGlyph extends StatelessWidget {
       angle: dir.angle,
       child: CustomPaint(
         size: Size.square(size),
-        painter: _ArrowPainter(color),
+        painter: _ArrowPainter(
+          chipped ? Color.lerp(color, AppColors.muted, 0.45)! : color,
+          cracked: cracked,
+          chipped: chipped,
+          doubleHeaded: doubleHeaded,
+        ),
       ),
     );
   }
 }
 
 class _ArrowPainter extends CustomPainter {
-  _ArrowPainter(this.color);
+  _ArrowPainter(
+    this.color, {
+    this.cracked = false,
+    this.chipped = false,
+    this.doubleHeaded = false,
+  });
 
   final Color color;
+  final bool cracked;
+  final bool chipped;
+  final bool doubleHeaded;
+
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -99,6 +125,59 @@ class _ArrowPainter extends CustomPainter {
       ..quadraticBezierTo(cx + s * 0.02, s * 0.28, cx - s * 0.12, s * 0.46)
       ..close();
     canvas.drawPath(shinePath, shine);
+
+    if (doubleHeaded) {
+      final tail = Path()
+        ..moveTo(cx - s * 0.13, s * 0.82)
+        ..lineTo(cx + s * 0.13, s * 0.82)
+        ..lineTo(cx, s * 1.0)
+        ..close();
+      canvas.drawPath(tail, Paint()..color = Color.lerp(color, Colors.white, 0.25)!);
+      canvas.drawPath(
+        tail,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = s * 0.045
+          ..color = Color.lerp(color, Colors.black, 0.4)!,
+      );
+    }
+
+    if (cracked) {
+      // A small fracture bolt reads at any size, unlike a hairline.
+      final crack = Path()
+        ..moveTo(cx + s * 0.05, s * 0.16)
+        ..lineTo(cx - s * 0.12, s * 0.44)
+        ..lineTo(cx - s * 0.01, s * 0.44)
+        ..lineTo(cx - s * 0.07, s * 0.66)
+        ..lineTo(cx + s * 0.12, s * 0.36)
+        ..lineTo(cx + s * 0.01, s * 0.36)
+        ..close();
+      if (chipped) {
+        canvas.drawPath(
+          crack,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = s * 0.09
+            ..strokeJoin = StrokeJoin.round
+            ..color = Colors.white.withValues(alpha: 0.8),
+        );
+      }
+      canvas.drawPath(
+        crack,
+        Paint()
+          ..color = chipped
+              ? AppColors.ink.withValues(alpha: 0.85)
+              : Colors.white.withValues(alpha: 0.95),
+      );
+      canvas.drawPath(
+        crack,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = s * 0.022
+          ..strokeJoin = StrokeJoin.round
+          ..color = AppColors.ink.withValues(alpha: 0.45),
+      );
+    }
   }
 
   Path _arrowPath(double cx, double s) {
@@ -116,7 +195,11 @@ class _ArrowPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_ArrowPainter old) => old.color != color;
+  bool shouldRepaint(_ArrowPainter old) =>
+      old.color != color ||
+      old.cracked != cracked ||
+      old.chipped != chipped ||
+      old.doubleHeaded != doubleHeaded;
 }
 
 /// The playfield: arrows, exit animation, shake on a blocked tap, hint pulse.
@@ -176,11 +259,20 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
 
   void _handleTap(Arrow arrow) {
     if (!widget.interactive) return;
-    final cleared = widget.game.tap(arrow);
-    if (cleared) {
-      FeedbackService.tap();
-      SoundService.play(Sfx.slide);
-      return;
+    final result = widget.game.tapArrow(arrow);
+    switch (result) {
+      case TapResult.escaped:
+        FeedbackService.tap();
+        SoundService.play(Sfx.slide);
+        return;
+      case TapResult.chipped:
+        FeedbackService.tap();
+        SoundService.play(Sfx.bump);
+        return;
+      case TapResult.ignored:
+        return;
+      case TapResult.blocked:
+        break;
     }
 
     FeedbackService.bump();
@@ -251,6 +343,14 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
                       ),
                     ),
                   ),
+                  for (final stone in game.stones)
+                    Positioned(
+                      left: stone.col * cell,
+                      top: stone.row * cell,
+                      width: cell,
+                      height: cell,
+                      child: _StoneTile(cell: cell),
+                    ),
                   for (final arrow in game.arrows)
                     Positioned(
                       left: arrow.col * cell,
@@ -305,10 +405,18 @@ class _BoardArrow extends StatelessWidget {
   Widget build(BuildContext context) {
     final blocked = game.blockedId == arrow.id;
     final hinted = game.hintId == arrow.id;
+    final chipped = game.isChipped(arrow);
     final base = arrowColorFor(arrow);
     final color = blocked ? AppColors.danger : base;
 
-    Widget glyph = ArrowGlyph(dir: arrow.dir, color: color, size: 24);
+    Widget glyph = ArrowGlyph(
+      dir: arrow.dir,
+      color: color,
+      size: 24,
+      cracked: arrow.isCracked,
+      chipped: chipped,
+      doubleHeaded: arrow.isDoubleHeaded,
+    );
 
     if (hinted) {
       glyph = AnimatedBuilder(
@@ -322,7 +430,14 @@ class _BoardArrow extends StatelessWidget {
           ),
           child: Padding(
             padding: const EdgeInsets.all(6),
-            child: ArrowGlyph(dir: arrow.dir, color: base, size: 24),
+            child: ArrowGlyph(
+              dir: arrow.dir,
+              color: base,
+              size: 24,
+              cracked: arrow.isCracked,
+              chipped: chipped,
+              doubleHeaded: arrow.isDoubleHeaded,
+            ),
           ),
         ),
       );
@@ -333,9 +448,52 @@ class _BoardArrow extends StatelessWidget {
       onTap: onTap,
       child: Center(
         child: FractionallySizedBox(
-          widthFactor: 0.62,
-          heightFactor: 0.62,
+          widthFactor: chipped ? 0.54 : 0.62,
+          heightFactor: chipped ? 0.54 : 0.62,
           child: FittedBox(child: glyph),
+        ),
+      ),
+    );
+  }
+}
+
+/// An inert block: arrows never pass it and it never leaves the board.
+class _StoneTile extends StatelessWidget {
+  const _StoneTile({required this.cell});
+
+  final double cell;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Center(
+        child: FractionallySizedBox(
+          widthFactor: 0.74,
+          heightFactor: 0.74,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: const Color(0xFF8D8F98),
+              borderRadius: BorderRadius.circular(cell * 0.22),
+              border: Border.all(
+                color: const Color(0xFF6C6E77),
+                width: 1.5,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.ink.withValues(alpha: 0.16),
+                  blurRadius: 4,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Center(
+              child: Icon(
+                Icons.circle,
+                size: cell * 0.10,
+                color: const Color(0xFF6C6E77),
+              ),
+            ),
+          ),
         ),
       ),
     );

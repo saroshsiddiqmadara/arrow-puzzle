@@ -10,6 +10,9 @@ import 'shapes.dart';
 /// to the edge is still empty when it is placed, so removing arrows in the
 /// opposite order always works. Removing an arrow only frees space, so any
 /// legal order clears the board too.
+///
+/// Stones are placed first and marked occupied for the whole build, so no
+/// arrow is ever given a lane that a stone permanently blocks.
 class PuzzleGenerator {
   const PuzzleGenerator._();
 
@@ -20,10 +23,15 @@ class PuzzleGenerator {
     required int seed,
     BoardMask? mask,
     double difficulty = 0.7,
+    int stones = 0,
+    bool cracked = false,
+    bool doubleHeaded = false,
   }) {
     final effective = mask != null && mask.isFull ? null : mask;
     final bump = difficulty.toStringAsFixed(2);
-    final key = '$size:$seed:$bump:${effective?.signature ?? 'full'}';
+    final key =
+        '$size:$seed:$bump:${effective?.signature ?? 'full'}:'
+        '$stones:${cracked ? 1 : 0}:${doubleHeaded ? 1 : 0}';
     final cached = _cache[key];
     if (cached != null) return cached;
 
@@ -32,11 +40,14 @@ class PuzzleGenerator {
       seed: seed,
       mask: effective,
       difficulty: difficulty,
+      stoneCount: stones,
+      cracked: cracked,
+      doubleHeaded: doubleHeaded,
     );
     // The construction is exact; this is cheap insurance against a regression.
     for (
       var retry = 1;
-      retry <= 3 && !isSolvable(puzzle.arrows, size);
+      retry <= 3 && !isSolvable(puzzle.arrows, size, stones: puzzle.stones);
       retry++
     ) {
       puzzle = _build(
@@ -44,6 +55,9 @@ class PuzzleGenerator {
         seed: seed + retry * 7919,
         mask: effective,
         difficulty: difficulty,
+        stoneCount: stones,
+        cracked: cracked,
+        doubleHeaded: doubleHeaded,
       );
     }
 
@@ -57,6 +71,9 @@ class PuzzleGenerator {
     required int seed,
     BoardMask? mask,
     double difficulty = 0.7,
+    int stoneCount = 0,
+    bool cracked = false,
+    bool doubleHeaded = false,
   }) {
     final random = Random(seed);
 
@@ -83,10 +100,30 @@ class PuzzleGenerator {
     });
 
     final occupied = List.generate(size, (_) => List.filled(size, false));
+    final stones = <Stone>[];
+    if (stoneCount > 0 && cells.length > stoneCount + 6) {
+      final candidates = List.of(cells)..shuffle(random);
+      final blocked = List.generate(size, (_) => List.filled(size, false));
+      for (final cell in candidates) {
+        if (stones.length >= stoneCount) break;
+        blocked[cell.row][cell.col] = true;
+        if (_stonesLeaveEveryCellAnExit(blocked, mask, size)) {
+          stones.add(Stone(cell.row, cell.col));
+          occupied[cell.row][cell.col] = true;
+        } else {
+          blocked[cell.row][cell.col] = false;
+        }
+      }
+    }
+    final stoneCells = {
+      for (final stone in stones) '${stone.row}:${stone.col}',
+    };
+
     final arrows = <Arrow>[];
     var id = 0;
 
     for (final cell in cells) {
+      if (stoneCells.contains('${cell.row}:${cell.col}')) continue;
       final options = <ArrowDir>[
         for (final dir in ArrowDir.values)
           if (_clear(cell.row, cell.col, dir, occupied, size)) dir,
@@ -109,7 +146,59 @@ class PuzzleGenerator {
     }
 
     arrows.shuffle(random);
-    return Puzzle(size: size, arrows: arrows, mask: mask);
+    _assignKinds(arrows, cracked: cracked, doubleHeaded: doubleHeaded, random: random);
+
+    return Puzzle(size: size, arrows: arrows, mask: mask, stones: stones);
+  }
+
+  /// Gives a slice of the arrows a special behaviour. Both kinds only ever add
+  /// options or delay a removal, so the board's solvability is untouched.
+  static void _assignKinds(
+    List<Arrow> arrows, {
+    required bool cracked,
+    required bool doubleHeaded,
+    required Random random,
+  }) {
+    final order = List.of(arrows)..shuffle(random);
+    var cursor = 0;
+    if (cracked) {
+      final count = (arrows.length * 0.18).round().clamp(1, arrows.length);
+      for (var i = 0; i < count && cursor < order.length; i++, cursor++) {
+        final a = order[cursor];
+        arrows[arrows.indexOf(a)] = a.withKind(ArrowKind.cracked);
+      }
+    }
+    if (doubleHeaded) {
+      final count = (arrows.length * 0.10).round().clamp(1, arrows.length);
+      for (var i = 0; i < count && cursor < order.length; i++, cursor++) {
+        final a = order[cursor];
+        arrows[arrows.indexOf(a)] = a.withKind(ArrowKind.doubleHeaded);
+      }
+    }
+  }
+
+  /// True when every still-open cell has at least one direction free of stones,
+  /// so no arrow can be permanently trapped.
+  static bool _stonesLeaveEveryCellAnExit(
+    List<List<bool>> blocked,
+    BoardMask? mask,
+    int size,
+  ) {
+    for (var r = 0; r < size; r++) {
+      for (var c = 0; c < size; c++) {
+        if (mask != null && !mask.at(r, c)) continue;
+        if (blocked[r][c]) continue;
+        var open = false;
+        for (final dir in ArrowDir.values) {
+          if (_clear(r, c, dir, blocked, size)) {
+            open = true;
+            break;
+          }
+        }
+        if (!open) return false;
+      }
+    }
+    return true;
   }
 
   static int _ring(int r, int c, int size) {
@@ -207,8 +296,15 @@ class PuzzleGenerator {
     return best;
   }
 
-  static List<List<bool>> occupancyFrom(List<Arrow> arrows, int size) {
+  static List<List<bool>> occupancyFrom(
+    List<Arrow> arrows,
+    int size, {
+    List<Stone> stones = const [],
+  }) {
     final grid = List.generate(size, (_) => List.filled(size, false));
+    for (final stone in stones) {
+      grid[stone.row][stone.col] = true;
+    }
     for (final a in arrows) {
       grid[a.row][a.col] = true;
     }
@@ -235,8 +331,12 @@ class PuzzleGenerator {
     ArrowDir.right => size - 1 - arrow.col,
   };
 
-  static bool isSolvable(List<Arrow> arrows, int size) {
-    final occupied = occupancyFrom(arrows, size);
+  static bool isSolvable(
+    List<Arrow> arrows,
+    int size, {
+    List<Stone> stones = const [],
+  }) {
+    final occupied = occupancyFrom(arrows, size, stones: stones);
     final remaining = List.of(arrows);
 
     var removedAny = true;
@@ -254,8 +354,12 @@ class PuzzleGenerator {
   }
 
   /// Every arrow that could leave right now, in a stable top-left order.
-  static List<Arrow> escapable(List<Arrow> arrows, int size) {
-    final occupied = occupancyFrom(arrows, size);
+  static List<Arrow> escapable(
+    List<Arrow> arrows,
+    int size, {
+    List<Stone> stones = const [],
+  }) {
+    final occupied = occupancyFrom(arrows, size, stones: stones);
     return arrows.where((a) => canExit(a, occupied, size)).toList();
   }
 }

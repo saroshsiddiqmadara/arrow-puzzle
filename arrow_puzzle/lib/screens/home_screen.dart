@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../game/cast.dart';
 import '../game/levels.dart';
 import '../services/app_state.dart';
 import '../services/feedback_service.dart';
@@ -7,10 +8,13 @@ import '../services/notification_service.dart';
 import '../services/sound_service.dart';
 import '../ui/controls.dart';
 import '../ui/daily_reward_card.dart';
+import '../ui/mascots.dart';
+import '../ui/missions_card.dart';
 import '../ui/shape_preview.dart';
 import '../ui/theme.dart';
 import '../ui/tutorial_sheet.dart';
 import '../ui/world_medallion.dart';
+import 'cast_screen.dart';
 import 'daily_screen.dart';
 import 'duel_hub_screen.dart';
 import 'game_screen.dart';
@@ -220,6 +224,16 @@ class _HomeScreenState extends State<HomeScreen> {
                                     ],
                                   ),
                                   const SizedBox(height: 12),
+                                  MissionsCard(
+                                    state: _state,
+                                    onClaimed: () => setState(() {}),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  _CastStrip(
+                                    state: _state,
+                                    onTap: _openCast,
+                                  ),
+                                  const SizedBox(height: 12),
                                   _StatsStrip(
                                     cleared: _state.clearedLevels,
                                     stars: _state.totalStars,
@@ -306,6 +320,13 @@ class _HomeScreenState extends State<HomeScreen> {
     await Navigator.of(
       context,
     ).push(MaterialPageRoute(builder: (_) => const DuelHubScreen()));
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _openCast() async {
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const CastScreen()));
     if (mounted) setState(() {});
   }
 
@@ -1099,6 +1120,16 @@ class _SettingsSheet extends StatelessWidget {
                 onChanged: state.setSound,
               ),
               _SettingSwitch(
+                icon: Icons.music_note_outlined,
+                title: 'Music',
+                subtitle: 'Soft ambient loop',
+                value: state.musicOn,
+                onChanged: (on) async {
+                  await state.setMusic(on);
+                  await SoundService.syncMusic();
+                },
+              ),
+              _SettingSwitch(
                 icon: Icons.vibration_rounded,
                 title: 'Haptics',
                 value: state.hapticsOn,
@@ -1631,6 +1662,111 @@ class _Rule extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// A slim shelf of owned portraits that opens the cast album.
+class _CastStrip extends StatelessWidget {
+  const _CastStrip({required this.state, required this.onTap});
+
+  final AppState state;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final owned = Cast.members.where((m) => state.ownsCast(m.id)).toList()
+      ..sort((a, b) => a.id.compareTo(b.id));
+    final shown = owned.take(4).toList();
+    final equipped = state.equippedMember;
+
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppColors.line),
+          ),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 74,
+                height: 34,
+                child: Stack(
+                  children: [
+                    for (var i = 0; i < shown.length; i++)
+                      Positioned(
+                        left: i * 20.0,
+                        child: Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: AppColors.surface,
+                              width: 2,
+                            ),
+                          ),
+                          child: ClipOval(
+                            child: Image.asset(
+                              Mascots.cast(shown[i].portrait),
+                              fit: BoxFit.cover,
+                              alignment: Alignment.topCenter,
+                              filterQuality: FilterQuality.medium,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'The Cast',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      equipped != null
+                          ? '${equipped.name} · '
+                                '${state.castOwnedCount} of ${Cast.count}'
+                          : '${state.castOwnedCount} of ${Cast.count} '
+                                'collected',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.muted,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: AppColors.muted,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

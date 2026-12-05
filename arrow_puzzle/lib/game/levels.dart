@@ -44,6 +44,9 @@ class LevelSpec {
     this.difficulty = 0.7,
     this.isDaily = false,
     this.isDuel = false,
+    this.cracked = false,
+    this.doubleHeaded = false,
+    this.stones = 0,
   });
 
   final int number;
@@ -60,6 +63,18 @@ class LevelSpec {
   final double difficulty;
   final bool isDaily;
   final bool isDuel;
+
+  /// Boards from level 15 on mix in arrows that need two taps.
+  final bool cracked;
+
+  /// Boards from level 45 on mix in arrows that also exit backwards.
+  final bool doubleHeaded;
+
+  /// Permanent blocks that appear from level 105 on.
+  final int stones;
+
+  /// True once the board teaches more than the basic tap.
+  bool get hasSpecialArrows => cracked || doubleHeaded || stones > 0;
 
   bool get isShaped => shape != BoardShape.full;
   World get worldInfo => LevelSpec.worlds[world.clamp(0, worldCount - 1)];
@@ -206,6 +221,10 @@ class LevelSpec {
       size = math.max(size, 7);
     }
 
+    final cracked = global >= 15;
+    final doubleHeaded = global >= 45;
+    final stones = global >= 105 ? (size >= 8 ? 2 : 1) : 0;
+
     return LevelSpec(
       number: global,
       world: world,
@@ -215,6 +234,9 @@ class LevelSpec {
       shape: shape,
       hints: global <= 10 ? 3 : 2,
       difficulty: difficultyFor(world: world, indexInWorld: index),
+      cracked: cracked,
+      doubleHeaded: doubleHeaded,
+      stones: stones,
     );
   }
 

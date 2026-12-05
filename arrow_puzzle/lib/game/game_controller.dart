@@ -6,15 +6,23 @@ import 'puzzle_generator.dart';
 
 enum GameStatus { playing, won, lost }
 
+/// What one tap did to the board.
+enum TapResult { escaped, chipped, blocked, ignored }
+
 /// Holds one board and every tap made on it.
 class GameController extends ChangeNotifier {
-  GameController(this.spec)
-    : puzzle = PuzzleGenerator.generate(
-        size: spec.size,
-        seed: spec.seed,
-        mask: spec.mask,
-        difficulty: spec.difficulty,
-      ) {
+  GameController(this.spec, {Puzzle? overridePuzzle})
+    : puzzle =
+          overridePuzzle ??
+          PuzzleGenerator.generate(
+            size: spec.size,
+            seed: spec.seed,
+            mask: spec.mask,
+            difficulty: spec.difficulty,
+            stones: spec.stones,
+            cracked: spec.cracked,
+            doubleHeaded: spec.doubleHeaded,
+          ) {
     _resetBoard(puzzle);
     _lives = spec.lives;
     _hints = spec.hints;
@@ -25,10 +33,15 @@ class GameController extends ChangeNotifier {
 
   static const int maxUndos = 3;
 
+  /// Grid value for a stone: never an arrow id, and never null, so lanes see
+  /// it as blocked.
+  static const int _stoneCell = -1;
+
   late List<List<int?>> _grid;
   late List<Arrow> _arrows;
   final List<Arrow> _flying = [];
   final List<_Snapshot> _history = [];
+  final Set<int> _chipped = {};
 
   int _lives = 0;
   int _hints = 0;
@@ -42,6 +55,7 @@ class GameController extends ChangeNotifier {
   List<List<int?>> get grid => _grid;
   List<Arrow> get arrows => List.unmodifiable(_arrows);
   List<Arrow> get flying => List.unmodifiable(_flying);
+  List<Stone> get stones => puzzle.stones;
   int get lives => _lives;
   int get hints => _hints;
   int get mistakes => _mistakes;
@@ -56,6 +70,9 @@ class GameController extends ChangeNotifier {
   bool get canUndo =>
       _status == GameStatus.playing && _undosLeft > 0 && _history.isNotEmpty;
 
+  /// True once the first tap has chipped this cracked arrow.
+  bool isChipped(Arrow arrow) => _chipped.contains(arrow.id);
+
   int get stars {
     if (_status != GameStatus.won) return 0;
     if (_mistakes == 0) return 3;
@@ -66,11 +83,15 @@ class GameController extends ChangeNotifier {
   void _resetBoard(Puzzle source) {
     _grid = List.generate(spec.size, (_) => List<int?>.filled(spec.size, null));
     _arrows = [];
+    for (final stone in source.stones) {
+      _grid[stone.row][stone.col] = _stoneCell;
+    }
     for (final a in source.arrows) {
       _arrows.add(a);
       _grid[a.row][a.col] = a.id;
     }
     _flying.clear();
+    _chipped.clear();
   }
 
   Arrow? arrowById(int id) {
@@ -83,23 +104,47 @@ class GameController extends ChangeNotifier {
     return null;
   }
 
-  /// An arrow can leave when nothing stands between it and the edge.
-  bool canEscape(Arrow arrow) {
-    var r = arrow.row + arrow.dir.dr;
-    var c = arrow.col + arrow.dir.dc;
+  /// True when nothing stands between the arrow and the edge, in its own
+  /// direction or — for a double-headed arrow — the one behind it.
+  bool canEscape(Arrow arrow) =>
+      _laneClear(arrow, arrow.dir) ||
+      (arrow.isDoubleHeaded && _laneClear(arrow, arrow.dir.opposite));
+
+  bool _laneClear(Arrow arrow, ArrowDir dir) {
+    var r = arrow.row + dir.dr;
+    var c = arrow.col + dir.dc;
     while (r >= 0 && r < spec.size && c >= 0 && c < spec.size) {
       if (_grid[r][c] != null) return false;
-      r += arrow.dir.dr;
-      c += arrow.dir.dc;
+      r += dir.dr;
+      c += dir.dc;
     }
     return true;
   }
 
+  /// The direction a double-headed arrow would actually leave in.
+  ArrowDir escapeDirFor(Arrow arrow) {
+    if (arrow.isDoubleHeaded && !_laneClear(arrow, arrow.dir)) {
+      return arrow.dir.opposite;
+    }
+    return arrow.dir;
+  }
+
   /// Returns true when the tap cleared the arrow, false when it was blocked.
-  bool tap(Arrow arrow) {
-    if (_status != GameStatus.playing) return false;
+  bool tap(Arrow arrow) => tapArrow(arrow) != TapResult.blocked;
+
+  /// The full outcome, so the view can pick a sound and an animation.
+  TapResult tapArrow(Arrow arrow) {
+    if (_status != GameStatus.playing) return TapResult.ignored;
 
     if (canEscape(arrow)) {
+      // A cracked arrow chips on the first clear tap and leaves on the second.
+      if (arrow.isCracked && !_chipped.contains(arrow.id)) {
+        _chipped.add(arrow.id);
+        _hintId = null;
+        notifyListeners();
+        return TapResult.chipped;
+      }
+
       if (_undosLeft > 0) {
         _history.add(
           _Snapshot(
@@ -107,24 +152,36 @@ class GameController extends ChangeNotifier {
             lives: _lives,
             mistakes: _mistakes,
             moves: _moves,
+            chipped: Set.of(_chipped),
           ),
         );
         if (_history.length > maxUndos) _history.removeAt(0);
       }
       _grid[arrow.row][arrow.col] = null;
       _arrows.removeWhere((a) => a.id == arrow.id);
-      _flying.add(arrow);
+      _chipped.remove(arrow.id);
+      _flying.add(
+        arrow.isDoubleHeaded
+            ? Arrow(
+                id: arrow.id,
+                row: arrow.row,
+                col: arrow.col,
+                dir: escapeDirFor(arrow),
+                kind: arrow.kind,
+              )
+            : arrow,
+      );
       _moves++;
       _hintId = null;
       notifyListeners();
-      return true;
+      return TapResult.escaped;
     }
 
     _lives = (_lives - 1).clamp(0, 99);
     _mistakes++;
     _blockedId = arrow.id;
     notifyListeners();
-    return false;
+    return TapResult.blocked;
   }
 
   void clearBlockedHighlight() {
@@ -197,8 +254,14 @@ class GameController extends ChangeNotifier {
     _lives = snap.lives;
     _mistakes = snap.mistakes;
     _moves = snap.moves;
+    _chipped
+      ..clear()
+      ..addAll(snap.chipped);
     _undosLeft--;
     _grid = List.generate(spec.size, (_) => List<int?>.filled(spec.size, null));
+    for (final stone in puzzle.stones) {
+      _grid[stone.row][stone.col] = _stoneCell;
+    }
     for (final a in _arrows) {
       _grid[a.row][a.col] = a.id;
     }
@@ -230,10 +293,12 @@ class _Snapshot {
     required this.lives,
     required this.mistakes,
     required this.moves,
+    required this.chipped,
   });
 
   final List<Arrow> arrows;
   final int lives;
   final int mistakes;
   final int moves;
+  final Set<int> chipped;
 }

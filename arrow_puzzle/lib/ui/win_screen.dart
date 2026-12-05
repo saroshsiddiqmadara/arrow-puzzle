@@ -1,6 +1,11 @@
+import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../game/arrow.dart';
 import '../game/game_controller.dart';
@@ -14,7 +19,7 @@ import 'theme.dart';
 
 /// Full-screen "level completed" celebration: sunburst backdrop, confetti,
 /// the solved board on a card, and one big next button.
-class WinScreen extends StatelessWidget {
+class WinScreen extends StatefulWidget {
   const WinScreen({
     super.key,
     required this.game,
@@ -37,13 +42,81 @@ class WinScreen extends StatelessWidget {
   final LevelReward? reward;
 
   @override
+  State<WinScreen> createState() => _WinScreenState();
+}
+
+class _WinScreenState extends State<WinScreen> {
+  final GlobalKey _shotKey = GlobalKey();
+  bool _sharing = false;
+
+  /// Renders the current win screen to a PNG and hands it to the share sheet.
+  Future<void> _share() async {
+    if (_sharing) return;
+    setState(() => _sharing = true);
+    try {
+      final boundary =
+          _shotKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+      if (boundary == null) return;
+      final image = await boundary.toImage(pixelRatio: 2.4);
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (bytes == null) return;
+      final dir = await getTemporaryDirectory();
+      final file = File(
+        '${dir.path}/arrow-girls-${DateTime.now().millisecondsSinceEpoch}.png',
+      );
+      await file.writeAsBytes(bytes.buffer.asUint8List(), flush: true);
+
+      final label = widget.game.spec.isDaily
+          ? 'Daily challenge cleared'
+          : 'Level ${widget.game.spec.number} cleared';
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path, mimeType: 'image/png')],
+          text:
+              '$label — ${widget.game.stars}/3 stars in '
+              'Arrow Girls: Beauty Puzzle',
+          subject: 'Arrow Girls: Beauty Puzzle',
+          sharePositionOrigin: _shareOrigin(),
+        ),
+      );
+      SoundService.play(Sfx.tap);
+    } catch (_) {
+      // A dismissed or failed share should never break the celebration.
+    } finally {
+      if (mounted) setState(() => _sharing = false);
+    }
+  }
+
+  Rect? _shareOrigin() {
+    final box = _shotKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null) return null;
+    final origin = box.localToGlobal(Offset.zero);
+    return Rect.fromCenter(
+      center: origin + box.size.center(Offset.zero),
+      width: 1,
+      height: 1,
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final game = widget.game;
+    final accent = widget.accent;
+    final onNext = widget.onNext;
+    final nextLabel = widget.nextLabel;
+    final nextSubtitle = widget.nextSubtitle;
+    final onReplay = widget.onReplay;
+    final onMain = widget.onMain;
+    final reward = widget.reward;
+
     final backdrop = Color.lerp(accent, AppColors.ink, 0.22)!;
     final deep = Color.lerp(accent, AppColors.ink, 0.52)!;
     final coins = reward?.coins ?? 0;
     final hints = reward?.hints ?? 0;
 
-    return Material(
+    return RepaintBoundary(
+      key: _shotKey,
+      child: Material(
       type: MaterialType.transparency,
       child: Stack(
         children: [
@@ -75,9 +148,16 @@ class WinScreen extends StatelessWidget {
                             Row(
                               children: [
                                 _CastAvatar(
-                                  index: game.spec.number + game.spec.world,
+                                  index: AppState.instance.equippedCast >= 0
+                                      ? AppState.instance.equippedCast
+                                      : game.spec.number + game.spec.world,
                                 ),
                                 const Spacer(),
+                                _RoundButton(
+                                  icon: Icons.ios_share_rounded,
+                                  onTap: _sharing ? null : _share,
+                                ),
+                                const SizedBox(width: 8),
                                 _RoundButton(
                                   icon: Icons.replay_rounded,
                                   onTap: onReplay,
@@ -156,6 +236,7 @@ class WinScreen extends StatelessWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }
@@ -310,6 +391,8 @@ class _SolvedBoard extends StatelessWidget {
                     dir: arrow.dir,
                     color: arrowColorFor(arrow),
                     size: cell * 0.66,
+                    cracked: arrow.isCracked,
+                    doubleHeaded: arrow.isDoubleHeaded,
                   ),
                 ),
               ),
@@ -654,7 +737,7 @@ class _RoundButton extends StatelessWidget {
   const _RoundButton({required this.icon, required this.onTap});
 
   final IconData icon;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -663,11 +746,13 @@ class _RoundButton extends StatelessWidget {
       shape: const CircleBorder(),
       child: InkWell(
         customBorder: const CircleBorder(),
-        onTap: () {
-          FeedbackService.button();
-          SoundService.play(Sfx.tap);
-          onTap();
-        },
+        onTap: onTap == null
+            ? null
+            : () {
+                FeedbackService.button();
+                SoundService.play(Sfx.tap);
+                onTap!();
+              },
         child: Padding(
           padding: const EdgeInsets.all(8),
           child: Icon(icon, size: 20, color: Colors.white),

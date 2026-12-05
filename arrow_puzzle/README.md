@@ -42,6 +42,21 @@ Android APK: `flutter build apk --release` →
   (3 on the first ten); after that a hint costs a wallet hint or 40 coins.
 - Running out of hearts offers one **extra heart for 40 coins** per attempt.
 
+### Special arrows
+
+The basic board is one tap per arrow, but three ideas join in as the worlds
+go on:
+
+| From level | Mechanic | How it reads |
+| --- | --- | --- |
+| 15 | **Cracked** | Two taps. The first chips it and never costs a heart. |
+| 45 | **Double-headed** | It also leaves through the direction behind it. |
+| 105 | **Stones** | Grey blocks that never move and never leave. Work around them. |
+
+Each one is introduced by the world mascot's speech bubble on the exact board
+where it first appears. Boards are still generated from the same reverse-order
+construction, so every board stays clearable with stones accounted for.
+
 ## Content
 
 - **10 worlds × 100 levels.** Grids grow from 4×4 to 9×9 across the worlds.
@@ -58,8 +73,18 @@ Android APK: `flutter build apk --release` →
   stranger, or a private room with a six-digit code a friend types in. **Bot
   practice** is offline and instant. Both pay 30 coins for a win.
 - **Coins:** level clear = 5 + 5 per star + 10 for a new crown; daily = 20;
-  duel = 30. Replaying a cleared level pays nothing.
-- **Settings:** sound effects, haptics, reset progress.
+  duel = 30; missions = 50–100. Replaying a cleared level pays nothing.
+- **The Cast:** 20 collectible characters. Buy one with coins, equip her, and
+  she becomes the avatar in the game header, the speech bubble and the win
+  screen. A few are gated behind worlds or crown counts.
+- **Daily missions:** three goals rotate every day and pay coins. They reset at
+  local midnight.
+- **Streak freeze:** one free save per week. A single missed daily day is
+  bridged automatically instead of ending the streak.
+- **Share:** the win screen renders itself to an image and opens the system
+  share sheet.
+- **Music:** a generated ambient loop, toggled separately from sound effects.
+- **Settings:** sound effects, music, haptics, reset progress.
 - **Tutorial:** a first-run rules sheet plus the same sheet from Settings.
 
 ## What is in the box

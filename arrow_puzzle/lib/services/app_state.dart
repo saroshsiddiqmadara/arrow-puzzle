@@ -4,7 +4,9 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../game/cast.dart';
 import '../game/levels.dart';
+import '../game/missions.dart';
 
 @immutable
 class LevelRecord {
@@ -94,8 +96,32 @@ class AppState extends ChangeNotifier {
   /// Opt-in daily reminder.
   bool remindersOn = false;
 
+  /// Music loop, separate from the effects toggle.
+  bool musicOn = true;
+
   final Map<int, LevelRecord> records = {};
   final Set<String> dailyDone = {};
+
+  // --------------------------------------------------------------- cast
+  /// Ids the player has bought. The starter is owned from the first launch.
+  final Set<int> ownedCast = {0};
+
+  /// Portrait index of the equipped character, -1 to use the world mascot.
+  int equippedCast = -1;
+
+  // ------------------------------------------------------------ missions
+  /// Date key the mission progress belongs to.
+  String missionDate = '';
+  List<int> missionProgress = [0, 0, 0];
+  List<bool> missionClaimed = [false, false, false];
+
+  // ------------------------------------------------------ streak freeze
+  /// Days kept alive by a freeze, counted as part of the streak.
+  final Set<String> frozenDays = {};
+
+  /// Freezes left this week (0 or 1).
+  int freezeTokens = 0;
+  String freezeWeek = '';
 
   bool get loaded => _loaded;
 
@@ -115,6 +141,7 @@ class AppState extends ChangeNotifier {
     } catch (_) {
       // A corrupt save should never stop the game from opening.
     }
+    _ensureDay();
     _loaded = true;
     notifyListeners();
   }
@@ -157,7 +184,46 @@ class AppState extends ChangeNotifier {
       ..addAll(
         (json['daily'] as List?)?.whereType<String>() ?? const <String>[],
       );
+
+    ownedCast
+      ..clear()
+      ..addAll(
+        (json['castOwned'] as List?)?.whereType<num>().map((n) => n.toInt()) ??
+            const <int>[],
+      );
+    ownedCast.add(0);
+    equippedCast = (json['castEquipped'] as num?)?.toInt() ?? -1;
+    if (!ownedCast.contains(equippedCast)) equippedCast = -1;
+
+    missionDate = json['missionDate'] as String? ?? '';
+    missionProgress = _intList(json['missionProgress'], 3);
+    missionClaimed = _boolList(json['missionClaimed'], 3);
+
+    frozenDays
+      ..clear()
+      ..addAll(
+        (json['frozen'] as List?)?.whereType<String>() ?? const <String>[],
+      );
+    freezeTokens = math.max(0, (json['freezeTokens'] as num?)?.toInt() ?? 0);
+    freezeWeek = json['freezeWeek'] as String? ?? '';
+
+    musicOn = json['music'] != false;
+
     bestStreak = math.max(bestStreak, longestStreak);
+  }
+
+  static List<int> _intList(Object? raw, int length) {
+    final list = (raw as List?)?.whereType<num>().map((n) => n.toInt()).toList();
+    if (list == null || list.length != length) return List.filled(length, 0);
+    return list;
+  }
+
+  static List<bool> _boolList(Object? raw, int length) {
+    final list = (raw as List?)?.map((v) => v == true).toList();
+    if (list == null || list.length != length) {
+      return List.filled(length, false);
+    }
+    return list;
   }
 
   Map<String, dynamic> _toJson() => {
@@ -176,10 +242,19 @@ class AppState extends ChangeNotifier {
     'rewardDay': rewardDay,
     'rewardOn': rewardClaimedOn,
     'reminders': remindersOn,
+    'music': musicOn,
     'records': {
       for (final entry in records.entries) '${entry.key}': entry.value.toJson(),
     },
     'daily': dailyDone.toList()..sort(),
+    'castOwned': ownedCast.toList()..sort(),
+    'castEquipped': equippedCast,
+    'missionDate': missionDate,
+    'missionProgress': missionProgress,
+    'missionClaimed': missionClaimed,
+    'frozen': frozenDays.toList()..sort(),
+    'freezeTokens': freezeTokens,
+    'freezeWeek': freezeWeek,
   };
 
   Future<void> _save() async {
@@ -232,20 +307,163 @@ class AppState extends ChangeNotifier {
   bool get dailyDoneToday =>
       dailyDone.contains(LevelSpec.dailyKey(DateTime.now()));
 
+  /// True when the day counts toward the streak: solved or saved by a freeze.
+  bool _hasDay(DateTime day) {
+    final key = LevelSpec.dailyKey(day);
+    return dailyDone.contains(key) || frozenDays.contains(key);
+  }
+
   int get streak {
     var day = _dayOnly(DateTime.now());
-    if (!dailyDone.contains(LevelSpec.dailyKey(day))) {
-      day = _previousDay(day);
-    }
+    if (!_hasDay(day)) day = _previousDay(day);
     var count = 0;
-    while (dailyDone.contains(LevelSpec.dailyKey(day))) {
+    while (_hasDay(day)) {
       count++;
       day = _previousDay(day);
     }
     return count;
   }
 
+  /// The streak freeze that keeps a single missed day from ending a run.
+  bool get freezeReady => freezeTokens > 0;
+
+  bool get streakSavedByFreeze => frozenDays.contains(
+    LevelSpec.dailyKey(_previousDay(_dayOnly(DateTime.now()))),
+  );
+
   int get dailySolved => dailyDone.length;
+
+  // -------------------------------------------------------------- cast
+
+  CastMember? get equippedMember => Cast.byId(equippedCast);
+
+  bool ownsCast(int id) => ownedCast.contains(id);
+
+  bool castGateMet(CastMember member) =>
+      member.gateMet(unlocked: unlocked, crowns: crowns);
+
+  bool canUnlockCast(CastMember member) =>
+      !ownsCast(member.id) && castGateMet(member) && coins >= member.cost;
+
+  int get castOwnedCount => ownedCast.length;
+
+  Future<bool> unlockCast(int id) async {
+    final member = Cast.byId(id);
+    if (member == null) return false;
+    if (ownsCast(id)) return true;
+    if (!castGateMet(member) || coins < member.cost) return false;
+    coins -= member.cost;
+    ownedCast.add(id);
+    notifyListeners();
+    await _save();
+    return true;
+  }
+
+  /// Pass -1 to hand the avatar back to the current world's mascot.
+  Future<void> equipCast(int id) async {
+    if (id >= 0 && !ownsCast(id)) return;
+    equippedCast = id;
+    notifyListeners();
+    await _save();
+  }
+
+  // ---------------------------------------------------------- missions
+
+  /// Keeps the day's missions and the weekly freeze current. Safe to call
+  /// often; it only changes anything when the date or week rolls over.
+  void _ensureDay() {
+    final key = LevelSpec.dailyKey(DateTime.now());
+    if (missionDate != key) {
+      missionDate = key;
+      missionProgress = [0, 0, 0];
+      missionClaimed = [false, false, false];
+    }
+    _rollFreeze();
+  }
+
+  static String _weekKey(DateTime date) {
+    final days = DateTime(
+      date.year,
+      date.month,
+      date.day,
+    ).difference(DateTime(2024, 1, 1)).inDays;
+    return '${days ~/ 7}';
+  }
+
+  void _rollFreeze() {
+    final week = _weekKey(DateTime.now());
+    if (freezeWeek != week) {
+      freezeWeek = week;
+      freezeTokens = 1;
+    }
+    _consumeFreezeIfGap();
+  }
+
+  /// One missed day is bridged automatically, once a week. It keeps a run
+  /// alive instead of punishing someone who came back.
+  void _consumeFreezeIfGap() {
+    if (freezeTokens <= 0) return;
+    final today = _dayOnly(DateTime.now());
+    final yesterday = _previousDay(today);
+    final dayBefore = _previousDay(yesterday);
+    if (_hasDay(yesterday)) return;
+    if (!_hasDay(dayBefore)) return;
+    frozenDays.add(LevelSpec.dailyKey(yesterday));
+    freezeTokens = 0;
+  }
+
+  List<Mission> get todayMissions {
+    _ensureDay();
+    return Missions.forDate(DateTime.now());
+  }
+
+  int missionProgressFor(int index) {
+    final missions = todayMissions;
+    if (index < 0 || index >= missions.length) return 0;
+    if (index >= missionProgress.length) return 0;
+    return missionProgress[index].clamp(0, missions[index].target);
+  }
+
+  bool missionComplete(int index) {
+    final missions = todayMissions;
+    if (index < 0 || index >= missions.length) return false;
+    return missionProgressFor(index) >= missions[index].target;
+  }
+
+  bool missionClaimedAt(int index) =>
+      index >= 0 && index < missionClaimed.length && missionClaimed[index];
+
+  bool get anyMissionClaimable {
+    for (var i = 0; i < todayMissions.length; i++) {
+      if (missionComplete(i) && !missionClaimedAt(i)) return true;
+    }
+    return false;
+  }
+
+  void _bumpMissions(MissionKind kind, int amount) {
+    _ensureDay();
+    final missions = todayMissions;
+    for (var i = 0; i < missions.length; i++) {
+      if (missions[i].kind != kind) continue;
+      if (missionClaimedAt(i)) continue;
+      missionProgress[i] = (missionProgress[i] + amount).clamp(
+        0,
+        missions[i].target,
+      );
+    }
+  }
+
+  Future<LevelReward?> claimMission(int index) async {
+    final missions = todayMissions;
+    if (index < 0 || index >= missions.length) return null;
+    if (missionClaimedAt(index) || !missionComplete(index)) return null;
+    missionClaimed[index] = true;
+    final reward = missions[index].reward;
+    coins += reward;
+    notifyListeners();
+    await _save();
+    return LevelReward(coins: reward, firstClear: true);
+  }
 
   // --------------------------------------------------------- login ladder
 
@@ -298,8 +516,8 @@ class AppState extends ChangeNotifier {
 
   /// Longest run of consecutive days anywhere in the history.
   int get longestStreak {
-    if (dailyDone.isEmpty) return 0;
-    final dates = dailyDone
+    if (dailyDone.isEmpty && frozenDays.isEmpty) return 0;
+    final dates = {...dailyDone, ...frozenDays}
         .map((key) {
           final parsed = DateTime.tryParse(key);
           return parsed == null
@@ -349,6 +567,9 @@ class AppState extends ChangeNotifier {
       clearedAt: existing?.clearedAt ?? DateTime.now(),
     );
     coins += earned;
+    _bumpMissions(MissionKind.clearLevels, 1);
+    _bumpMissions(MissionKind.earnStars, stars);
+    if (stars == 3) _bumpMissions(MissionKind.threeStar, 1);
     if (spec.number >= unlocked) {
       unlocked = math.min(LevelSpec.totalLevels, spec.number + 1);
     }
@@ -376,6 +597,7 @@ class AppState extends ChangeNotifier {
       hintWallet += 1;
       bestStreak = math.max(bestStreak, longestStreak);
     }
+    _bumpMissions(MissionKind.daily, 1);
     notifyListeners();
     await _save();
     return LevelReward(
@@ -395,6 +617,7 @@ class AppState extends ChangeNotifier {
       coins += earned;
       duelWins++;
       if (bestDuelMs == 0 || timeMs < bestDuelMs) bestDuelMs = timeMs;
+      _bumpMissions(MissionKind.winDuels, 1);
     }
     notifyListeners();
     await _save();
@@ -411,6 +634,7 @@ class AppState extends ChangeNotifier {
       coins += earned;
       onlineWins++;
       if (bestOnlineMs == 0 || timeMs < bestOnlineMs) bestOnlineMs = timeMs;
+      _bumpMissions(MissionKind.winDuels, 1);
     } else {
       onlineLosses++;
     }
@@ -447,6 +671,12 @@ class AppState extends ChangeNotifier {
     await _save();
   }
 
+  Future<void> setMusic(bool value) async {
+    musicOn = value;
+    notifyListeners();
+    await _save();
+  }
+
   Future<void> markTutorialSeen() async {
     if (tutorialSeen) return;
     tutorialSeen = true;
@@ -466,8 +696,20 @@ class AppState extends ChangeNotifier {
     bestStreak = 0;
     rewardDay = 0;
     rewardClaimedOn = null;
+    musicOn = true;
     records.clear();
     dailyDone.clear();
+    ownedCast
+      ..clear()
+      ..add(0);
+    equippedCast = -1;
+    missionDate = '';
+    missionProgress = [0, 0, 0];
+    missionClaimed = [false, false, false];
+    frozenDays.clear();
+    freezeTokens = 0;
+    freezeWeek = '';
+    _ensureDay();
     notifyListeners();
     await _save();
   }
@@ -492,12 +734,24 @@ class AppState extends ChangeNotifier {
     rewardDay = 0;
     rewardClaimedOn = null;
     remindersOn = false;
+    musicOn = true;
     records.clear();
     dailyDone.clear();
+    ownedCast
+      ..clear()
+      ..add(0);
+    equippedCast = -1;
+    missionDate = '';
+    missionProgress = [0, 0, 0];
+    missionClaimed = [false, false, false];
+    frozenDays.clear();
+    freezeTokens = 0;
+    freezeWeek = '';
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_storageKey);
     } catch (_) {}
+    _ensureDay();
     notifyListeners();
   }
 }

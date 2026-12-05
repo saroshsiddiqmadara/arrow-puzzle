@@ -25,6 +25,32 @@ class SoundService {
   /// Hard mute for contexts without an audio backend, such as widget tests.
   static bool muted = false;
 
+  static final AudioPlayer _music = AudioPlayer();
+  static bool _musicStarted = false;
+
+  /// Starts, pauses or resumes the ambient loop to match the saved toggle.
+  static Future<void> syncMusic() async {
+    if (muted) return;
+    try {
+      if (AppState.instance.musicOn) {
+        if (!_musicStarted) {
+          _musicStarted = true;
+          await _music.setReleaseMode(ReleaseMode.loop);
+          await _music.play(
+            AssetSource('sounds/music_loop.wav'),
+            volume: 0.16,
+          );
+        } else {
+          await _music.resume();
+        }
+      } else {
+        await _music.pause();
+      }
+    } catch (_) {
+      // Music is decoration, never a requirement.
+    }
+  }
+
   static Future<void> play(Sfx sfx) async {
     if (muted || !AppState.instance.soundOn) return;
     try {

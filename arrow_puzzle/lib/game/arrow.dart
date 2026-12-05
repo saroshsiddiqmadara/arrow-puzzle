@@ -16,6 +16,13 @@ enum ArrowDir {
   final int dr;
   final int dc;
 
+  ArrowDir get opposite => switch (this) {
+    ArrowDir.up => ArrowDir.down,
+    ArrowDir.right => ArrowDir.left,
+    ArrowDir.down => ArrowDir.up,
+    ArrowDir.left => ArrowDir.right,
+  };
+
   double get angle => switch (this) {
     ArrowDir.up => 0,
     ArrowDir.right => math.pi / 2,
@@ -24,6 +31,12 @@ enum ArrowDir {
   };
 }
 
+/// Special arrows that change how a tap reads.
+///
+/// [cracked] needs two taps to leave; the first only chips it and never costs
+/// a heart. [doubleHeaded] can also leave through the direction behind it.
+enum ArrowKind { plain, cracked, doubleHeaded }
+
 @immutable
 class Arrow {
   const Arrow({
@@ -31,22 +44,45 @@ class Arrow {
     required this.row,
     required this.col,
     required this.dir,
+    this.kind = ArrowKind.plain,
   });
 
   final int id;
   final int row;
   final int col;
   final ArrowDir dir;
+  final ArrowKind kind;
+
+  bool get isCracked => kind == ArrowKind.cracked;
+  bool get isDoubleHeaded => kind == ArrowKind.doubleHeaded;
+
+  Arrow withKind(ArrowKind value) =>
+      Arrow(id: id, row: row, col: col, dir: dir, kind: value);
 
   @override
-  String toString() => 'Arrow($id @ $row,$col ${dir.name})';
+  String toString() => 'Arrow($id @ $row,$col ${dir.name} ${kind.name})';
+}
+
+/// A permanent block that arrows can never pass and never remove.
+@immutable
+class Stone {
+  const Stone(this.row, this.col);
+
+  final int row;
+  final int col;
 }
 
 @immutable
 class Puzzle {
-  const Puzzle({required this.size, required this.arrows, this.mask});
+  const Puzzle({
+    required this.size,
+    required this.arrows,
+    this.mask,
+    this.stones = const [],
+  });
 
   final int size;
   final List<Arrow> arrows;
   final BoardMask? mask;
+  final List<Stone> stones;
 }

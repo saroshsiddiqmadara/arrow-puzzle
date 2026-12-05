@@ -6,6 +6,7 @@ import 'screens/home_screen.dart';
 import 'services/app_state.dart';
 import 'services/ad_service.dart';
 import 'services/notification_service.dart';
+import 'services/sound_service.dart';
 import 'ui/theme.dart';
 
 Future<void> main() async {
@@ -15,6 +16,7 @@ Future<void> main() async {
   unawaited(
     NotificationService.instance.sync(enabled: AppState.instance.remindersOn),
   );
+  unawaited(SoundService.syncMusic());
   AdService().bootstrap();
   runApp(const ArrowPuzzleApp());
 }
