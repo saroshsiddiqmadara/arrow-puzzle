@@ -164,8 +164,8 @@ class LevelSpec {
   static int _baseSize(int world) =>
       const [7, 7, 8, 8, 9, 9, 9, 9, 9, 9][world.clamp(0, 9)];
 
-  /// Boards start big and only get bigger. A world opens two cells wider than
-  /// the one before it and finishes at the top of the range.
+  /// Boards start big and only get bigger: a world opens at 7 or 8 and gains a
+  /// cell at the two-thirds marks, topping out at 9.
   static int sizeFor({required int world, required int indexInWorld}) {
     var size = _baseSize(world);
     if (indexInWorld > 33) size++;
@@ -187,23 +187,15 @@ class LevelSpec {
     return (base + climb).clamp(0.0, 0.995);
   }
 
-  /// A silhouette only plays as a puzzle when its arms are wide enough to
-  /// block each other. Thin ones at small sizes open with half the board free.
-  static bool _fits(BoardShape shape, int size) => switch (shape) {
-    BoardShape.full => true,
-    BoardShape.cross => size >= 9,
-    BoardShape.star => size >= 8,
-    _ => size >= 7,
-  };
-
-  static const List<BoardShape> _varietyShapes = [
+  /// The board walk: every level takes the next silhouette in this cycle, so
+  /// a square comes back once every six levels and never twice in a row.
+  static const List<BoardShape> _levelShapes = [
     BoardShape.diamond,
-    BoardShape.cross,
     BoardShape.ring,
     BoardShape.heart,
     BoardShape.crown,
-    BoardShape.star,
     BoardShape.skull,
+    BoardShape.full,
   ];
 
   static LevelSpec forLevel(int level) {
@@ -211,30 +203,16 @@ class LevelSpec {
     final world = (global - 1) ~/ levelsPerWorld;
     final index = (global - 1) % levelsPerWorld + 1;
     final size = global == 1
-        ? 4
+        ? 5
         : global <= 10
         ? 7
         : sizeFor(world: world, indexInWorld: index);
 
-    // Level 1 is the only square board in the game. Every level after it is
-    // shaped, rotating through the silhouettes; each tenth level wears its
-    // world's own shape.
-    BoardShape shape = BoardShape.full;
-    if (global > 1) {
-      if (index % 10 == 0) {
-        shape = worlds[world].shape;
-      } else {
-        final options = [
-          for (final candidate in _varietyShapes)
-            if (_fits(candidate, size)) candidate,
-        ];
-        shape = options.isEmpty
-            ? worlds[world].shape
-            : options[(global - 2) % options.length];
-      }
-      // A silhouette too thin at this size would play as an easy board.
-      if (BoardMask.of(shape, size).count < 12) shape = BoardShape.full;
-    }
+    // Level 1 starts the cycle: diamond, ring, heart, crown, skull, square,
+    // then back to diamond.
+    var shape = _levelShapes[(global - 1) % _levelShapes.length];
+    // A silhouette too thin at this size would play as an easy board.
+    if (BoardMask.of(shape, size).count < 12) shape = BoardShape.full;
 
     final cracked = global >= 15;
     final doubleHeaded = global >= 45;

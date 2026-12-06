@@ -163,36 +163,35 @@ void main() {
       }
     });
 
-    test('only level one is a square board', () {
-      expect(LevelSpec.forLevel(1).isShaped, isFalse);
-      expect(LevelSpec.forLevel(1).size, 4);
-      for (var level = 2; level <= 1000; level++) {
+    test('boards rotate diamond, ring, heart, crown, skull, square', () {
+      const cycle = [
+        BoardShape.diamond,
+        BoardShape.ring,
+        BoardShape.heart,
+        BoardShape.crown,
+        BoardShape.skull,
+        BoardShape.full,
+      ];
+      for (var level = 1; level <= 1000; level++) {
         final spec = LevelSpec.forLevel(level);
         expect(
-          spec.isShaped,
-          isTrue,
-          reason: 'level $level should not be a square board',
+          spec.shape,
+          cycle[(level - 1) % cycle.length],
+          reason: 'level $level should follow the rotation',
         );
         expect(spec.mask.count, greaterThanOrEqualTo(12));
-        expect(spec.mask.count, lessThan(spec.size * spec.size));
       }
-    });
-
-    test('every tenth level wears its world silhouette', () {
-      for (var world = 0; world < LevelSpec.worldCount; world++) {
-        for (var index = 20; index <= 100; index += 10) {
-          final level = world * LevelSpec.levelsPerWorld + index;
-          final spec = LevelSpec.forLevel(level);
-          expect(spec.shape, LevelSpec.worlds[world].shape);
-          expect(spec.mask.count, lessThan(spec.size * spec.size));
-        }
+      expect(LevelSpec.forLevel(1).shape, BoardShape.diamond);
+      for (var level = 6; level <= 1000; level += 6) {
+        expect(LevelSpec.forLevel(level).shape, BoardShape.full);
+        expect(LevelSpec.forLevel(level + 1).isShaped, isTrue);
       }
     });
 
     test('a shaped level generates exactly its mask cells', () {
       final spec = LevelSpec.forLevel(20);
       final game = GameController(spec);
-      expect(spec.shape, BoardShape.diamond);
+      expect(spec.shape, BoardShape.ring);
       expect(game.total, spec.mask.count);
       expect(
         PuzzleGenerator.isSolvable(game.puzzle.arrows, game.size),
