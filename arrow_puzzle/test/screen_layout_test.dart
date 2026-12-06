@@ -107,7 +107,8 @@ void main() {
 
     final spec = LevelSpec.forLevel(685);
     expect(spec.size, 9);
-    expect(spec.isShaped, isFalse);
+    expect(spec.isShaped, isTrue);
+    expect(spec.mask.count, lessThan(81));
     await tester.pumpWidget(
       MaterialApp(home: GameScreen(spec: spec)),
     );

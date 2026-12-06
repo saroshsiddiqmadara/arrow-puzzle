@@ -163,21 +163,29 @@ void main() {
       }
     });
 
-    test('milestone levels use shaped boards', () {
+    test('only level one is a square board', () {
+      expect(LevelSpec.forLevel(1).isShaped, isFalse);
+      expect(LevelSpec.forLevel(1).size, 4);
+      for (var level = 2; level <= 1000; level++) {
+        final spec = LevelSpec.forLevel(level);
+        expect(
+          spec.isShaped,
+          isTrue,
+          reason: 'level $level should not be a square board',
+        );
+        expect(spec.mask.count, greaterThanOrEqualTo(12));
+        expect(spec.mask.count, lessThan(spec.size * spec.size));
+      }
+    });
+
+    test('every tenth level wears its world silhouette', () {
       for (var world = 0; world < LevelSpec.worldCount; world++) {
         for (var index = 20; index <= 100; index += 10) {
           final level = world * LevelSpec.levelsPerWorld + index;
           final spec = LevelSpec.forLevel(level);
-          expect(
-            spec.isShaped,
-            isTrue,
-            reason: 'level $level should be shaped',
-          );
-          expect(spec.size, greaterThanOrEqualTo(7));
+          expect(spec.shape, LevelSpec.worlds[world].shape);
           expect(spec.mask.count, lessThan(spec.size * spec.size));
         }
-        final plain = world * LevelSpec.levelsPerWorld + 15;
-        expect(LevelSpec.forLevel(plain).isShaped, isFalse);
       }
     });
 

@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:ui' show Color;
 
 import 'package:flutter/foundation.dart';
@@ -163,9 +162,10 @@ class LevelSpec {
   ];
 
   static int _baseSize(int world) =>
-      const [5, 5, 6, 6, 7, 7, 8, 8, 9, 9][world.clamp(0, 9)];
+      const [7, 7, 8, 8, 9, 9, 9, 9, 9, 9][world.clamp(0, 9)];
 
-  /// Difficulty grows inside each world in three gentle tiers.
+  /// Boards start big and only get bigger. A world opens two cells wider than
+  /// the one before it and finishes at the top of the range.
   static int sizeFor({required int world, required int indexInWorld}) {
     var size = _baseSize(world);
     if (indexInWorld > 33) size++;
@@ -173,18 +173,28 @@ class LevelSpec {
     return size.clamp(4, 9);
   }
 
-  /// How hard the arrows are to read, independent of board size. Levels 1-10
-  /// stay gentle for onboarding; after 10, difficulty climbs sharply.
+  /// How hard the arrows are to read, independent of board size. Level 1 is
+  /// the onboarding board; the next nine climb fast, and from level 11 every
+  /// board sits at the mean end of the generator's range.
   static double difficultyFor({required int world, required int indexInWorld}) {
     final global = world * levelsPerWorld + indexInWorld;
     if (global <= 10) {
-      return (0.30 + (global - 1) * 0.028).clamp(0.30, 0.55);
+      return (0.42 + (global - 1) * 0.055).clamp(0.42, 0.95);
     }
-    final base = 0.82 + world * 0.018;
+    final base = 0.88 + world * 0.006;
     final index = indexInWorld.clamp(1, levelsPerWorld);
-    final climb = (index - 1) / (levelsPerWorld - 1) * 0.16;
-    return (base + climb).clamp(0.0, 0.98);
+    final climb = (index - 1) / (levelsPerWorld - 1) * 0.10;
+    return (base + climb).clamp(0.0, 0.995);
   }
+
+  /// A silhouette only plays as a puzzle when its arms are wide enough to
+  /// block each other. Thin ones at small sizes open with half the board free.
+  static bool _fits(BoardShape shape, int size) => switch (shape) {
+    BoardShape.full => true,
+    BoardShape.cross => size >= 9,
+    BoardShape.star => size >= 8,
+    _ => size >= 7,
+  };
 
   static const List<BoardShape> _varietyShapes = [
     BoardShape.diamond,
@@ -200,25 +210,30 @@ class LevelSpec {
     final global = level.clamp(1, totalLevels);
     final world = (global - 1) ~/ levelsPerWorld;
     final index = (global - 1) % levelsPerWorld + 1;
-    var size = global <= 5
+    final size = global == 1
         ? 4
         : global <= 10
-        ? 5
+        ? 7
         : sizeFor(world: world, indexInWorld: index);
 
-    BoardShape shape;
-    if (global <= 10) {
-      shape = BoardShape.full;
-    } else if (index % 10 == 0) {
-      shape = worlds[world].shape;
-    } else if (index % 5 == 0) {
-      shape = BoardShape.full;
-    } else {
-      shape = _varietyShapes[(global - 11) % _varietyShapes.length];
-    }
-
-    if (shape != BoardShape.full) {
-      size = math.max(size, 7);
+    // Level 1 is the only square board in the game. Every level after it is
+    // shaped, rotating through the silhouettes; each tenth level wears its
+    // world's own shape.
+    BoardShape shape = BoardShape.full;
+    if (global > 1) {
+      if (index % 10 == 0) {
+        shape = worlds[world].shape;
+      } else {
+        final options = [
+          for (final candidate in _varietyShapes)
+            if (_fits(candidate, size)) candidate,
+        ];
+        shape = options.isEmpty
+            ? worlds[world].shape
+            : options[(global - 2) % options.length];
+      }
+      // A silhouette too thin at this size would play as an easy board.
+      if (BoardMask.of(shape, size).count < 12) shape = BoardShape.full;
     }
 
     final cracked = global >= 15;
