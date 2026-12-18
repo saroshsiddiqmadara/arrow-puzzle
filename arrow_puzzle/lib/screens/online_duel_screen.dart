@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../game/game_controller.dart';
 import '../game/levels.dart';
+import '../services/analytics.dart';
 import '../services/app_state.dart';
 import '../services/feedback_service.dart';
 import '../services/online/duel_transport.dart';
@@ -56,12 +57,14 @@ class _OnlineDuelScreenState extends State<OnlineDuelScreen>
   bool _claimed = false;
   bool _won = false;
   LevelReward? _reward;
+  String _lastAction = 'quick';
 
   AppState get _state => AppState.instance;
 
   @override
   void initState() {
     super.initState();
+    Analytics.screen('duel_online');
     WidgetsBinding.instance.addObserver(this);
     _transport =
         widget.transport ??
@@ -109,6 +112,8 @@ class _OnlineDuelScreenState extends State<OnlineDuelScreen>
   // ---------------------------------------------------------------- lobby
 
   Future<void> _quickMatch() async {
+    _lastAction = 'quick';
+    Analytics.capture('duel_matchmaking_started', {'action': 'quick'});
     await _withConnection(() async {
       setState(() {
         _phase = _Phase.searching;
@@ -120,6 +125,8 @@ class _OnlineDuelScreenState extends State<OnlineDuelScreen>
   }
 
   Future<void> _createRoom() async {
+    _lastAction = 'create';
+    Analytics.capture('duel_matchmaking_started', {'action': 'create'});
     await _withConnection(() async {
       setState(() {
         _phase = _Phase.searching;
@@ -131,6 +138,8 @@ class _OnlineDuelScreenState extends State<OnlineDuelScreen>
   }
 
   Future<void> _joinRoom(String code) async {
+    _lastAction = 'join';
+    Analytics.capture('duel_matchmaking_started', {'action': 'join'});
     await _withConnection(() async {
       setState(() {
         _phase = _Phase.searching;
@@ -138,6 +147,10 @@ class _OnlineDuelScreenState extends State<OnlineDuelScreen>
       });
       final room = await _transport.joinRoom(code);
       if (room == null) {
+        Analytics.capture('duel_error', {
+          'action': 'join',
+          'error': 'room_not_found',
+        });
         setState(() {
           _phase = _Phase.menu;
           _error =
@@ -156,12 +169,20 @@ class _OnlineDuelScreenState extends State<OnlineDuelScreen>
       _myId ??= await _transport.signIn();
       await body();
     } on DuelTransportException catch (error) {
+      Analytics.capture('duel_error', {
+        'action': _lastAction,
+        'error': _short(error.message),
+      });
       if (!mounted) return;
       setState(() {
         _phase = _Phase.error;
         _error = error.message;
       });
     } catch (error) {
+      Analytics.capture('duel_error', {
+        'action': _lastAction,
+        'error': _short('$error'),
+      });
       if (!mounted) return;
       setState(() {
         _phase = _Phase.error;
@@ -170,8 +191,15 @@ class _OnlineDuelScreenState extends State<OnlineDuelScreen>
     }
   }
 
+  static String _short(String text, [int max = 160]) =>
+      text.length <= max ? text : '${text.substring(0, max)}...';
+
   Future<void> _enterRoom(DuelRoom room) async {
     if (!mounted) return;
+    Analytics.capture('duel_matched', {
+      'action': _lastAction,
+      'opponent_ready': room.isPlaying,
+    });
     setState(() {
       _room = room;
       _phase = room.isPlaying ? _Phase.racing : _Phase.waiting;
@@ -187,6 +215,10 @@ class _OnlineDuelScreenState extends State<OnlineDuelScreen>
         .listen(
           _onRoom,
           onError: (Object error) {
+            Analytics.capture('duel_error', {
+              'action': 'watch_room',
+              'error': _short('$error'),
+            });
             if (!mounted) return;
             setState(() {
               _phase = _Phase.error;
@@ -218,6 +250,11 @@ class _OnlineDuelScreenState extends State<OnlineDuelScreen>
     if (room == null || _game != null) return;
     _game = GameController(LevelSpec.duel(seed: room.seed))
       ..addListener(_onGameChanged);
+    Analytics.capture('duel_started', {
+      'mode': 'online',
+      'action': _lastAction,
+      'arrows_total': _game!.total,
+    });
     _countdown = 3;
     _claimed = false;
     _won = false;
@@ -347,6 +384,7 @@ class _OnlineDuelScreenState extends State<OnlineDuelScreen>
         ),
       );
       if (leave != true) return;
+      Analytics.capture('duel_abandoned', {'mode': 'online'});
       await _transport.resign(room.id);
     }
     if (!mounted) return;
@@ -1184,4 +1222,3 @@ class _RecordStrip extends StatelessWidget {
     );
   }
 }
-

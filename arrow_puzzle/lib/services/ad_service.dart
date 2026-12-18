@@ -2,6 +2,8 @@ import 'dart:ui' show VoidCallback;
 
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
+import 'analytics.dart';
+
 /// Central AdMob service.
 ///
 /// Two formats only: a banner on the game screen, and one rewarded video for
@@ -39,6 +41,7 @@ class AdService {
       _mobileAdsReady = true;
     } catch (e) {
       _mobileAdsReady = false;
+      Analytics.capture('ads_init_failed', {'error': _short('$e')});
       print('MobileAds init failed: $e');
     }
   }
@@ -57,8 +60,16 @@ class AdService {
       size: AdSize.banner,
       request: const AdRequest(),
       listener: BannerAdListener(
-        onAdLoaded: (_) => _bannerIsLoaded = true,
+        onAdLoaded: (_) {
+          _bannerIsLoaded = true;
+          Analytics.capture('ad_banner_loaded', {'placement': 'game_screen'});
+        },
         onAdFailedToLoad: (Ad ad, LoadAdError err) {
+          Analytics.capture('ad_banner_failed', {
+            'placement': 'game_screen',
+            'error_code': err.code,
+            'error': _short(err.message),
+          });
           print('Banner ad failed: $err');
         },
       ),
@@ -93,8 +104,18 @@ class AdService {
       adUnitId: _rewardedAdUnitId,
       request: const AdRequest(),
       rewardedAdLoadCallback: RewardedAdLoadCallback(
-        onAdLoaded: (RewardedAd ad) => _rewardedAd = ad,
+        onAdLoaded: (RewardedAd ad) {
+          _rewardedAd = ad;
+          Analytics.capture('ad_rewarded_loaded', {
+            'placement': 'extra_hearts',
+          });
+        },
         onAdFailedToLoad: (LoadAdError err) {
+          Analytics.capture('ad_rewarded_load_failed', {
+            'placement': 'extra_hearts',
+            'error_code': err.code,
+            'error': _short(err.message),
+          });
           print('Rewarded failed to load: $err');
           _rewardedAd = null;
         },
@@ -114,15 +135,24 @@ class AdService {
   /// instead of leaving a dead button.
   void showRewarded({
     required VoidCallback onEarned,
+    String placement = 'rewarded',
     VoidCallback? onClosed,
     VoidCallback? onUnavailable,
   }) {
     if (_fullScreenBusy) {
+      Analytics.capture('ad_rewarded_unavailable', {
+        'placement': placement,
+        'reason': 'busy',
+      });
       onUnavailable?.call();
       return;
     }
     final ad = _rewardedAd;
     if (ad == null) {
+      Analytics.capture('ad_rewarded_unavailable', {
+        'placement': placement,
+        'reason': 'not_loaded',
+      });
       loadRewarded();
       onUnavailable?.call();
       return;
@@ -131,17 +161,27 @@ class AdService {
     _fullScreenBusy = true;
     _rewardedAd = null;
     var earned = false;
+    Analytics.capture('ad_rewarded_shown', {'placement': placement});
 
     ad.fullScreenContentCallback = FullScreenContentCallback(
       onAdDismissedFullScreenContent: (ad) {
         ad.dispose();
         _fullScreenBusy = false;
+        Analytics.capture('ad_rewarded_dismissed', {
+          'placement': placement,
+          'earned': earned,
+        });
         loadRewarded();
         onClosed?.call();
       },
-      onAdFailedToShowFullScreenContent: (ad, _) {
+      onAdFailedToShowFullScreenContent: (ad, error) {
         ad.dispose();
         _fullScreenBusy = false;
+        Analytics.capture('ad_rewarded_failed_to_show', {
+          'placement': placement,
+          'error_code': error.code,
+          'error': _short(error.message),
+        });
         loadRewarded();
         onClosed?.call();
       },
@@ -150,10 +190,14 @@ class AdService {
       onUserEarnedReward: (_, _) {
         if (earned) return;
         earned = true;
+        Analytics.capture('ad_rewarded_earned', {'placement': placement});
         onEarned();
       },
     );
   }
+
+  static String _short(String text, [int max = 160]) =>
+      text.length <= max ? text : '${text.substring(0, max)}...';
 
   void disposeRewarded() {
     _rewardedAd?.dispose();

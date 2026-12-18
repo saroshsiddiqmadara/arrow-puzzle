@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../game/levels.dart';
+import '../services/analytics.dart';
 import '../services/app_state.dart';
 import '../ui/controls.dart';
 import '../ui/theme.dart';
@@ -21,10 +22,17 @@ class _DailyScreenState extends State<DailyScreen> {
   bool _sameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
 
+  @override
+  void initState() {
+    super.initState();
+    Analytics.screen('daily');
+  }
+
   Future<void> _playToday() async {
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => GameScreen(spec: LevelSpec.daily(DateTime.now())),
+        builder: (_) =>
+            GameScreen(spec: LevelSpec.daily(DateTime.now()), source: 'daily'),
       ),
     );
   }
@@ -66,15 +74,9 @@ class _DailyScreenState extends State<DailyScreen> {
                             ],
                           ),
                           const SizedBox(height: 20),
-                          const Text(
-                            'DAILY',
-                            style: kLabelStyle,
-                          ),
+                          const Text('DAILY', style: kLabelStyle),
                           const SizedBox(height: 6),
-                          const Text(
-                            'One board\na day.',
-                            style: kTitleStyle,
-                          ),
+                          const Text('One board\na day.', style: kTitleStyle),
                           const SizedBox(height: 10),
                           const Text(
                             'Every daily is seeded from the date, so everyone '

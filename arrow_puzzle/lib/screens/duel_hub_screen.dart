@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../services/analytics.dart';
 import '../services/app_state.dart';
 import '../services/online/online_config.dart';
 import '../ui/controls.dart';
@@ -8,8 +9,19 @@ import 'duel_screen.dart';
 import 'online_duel_screen.dart';
 
 /// Chooses between the offline bot race and a real online duel.
-class DuelHubScreen extends StatelessWidget {
+class DuelHubScreen extends StatefulWidget {
   const DuelHubScreen({super.key});
+
+  @override
+  State<DuelHubScreen> createState() => _DuelHubScreenState();
+}
+
+class _DuelHubScreenState extends State<DuelHubScreen> {
+  @override
+  void initState() {
+    super.initState();
+    Analytics.screen('duel_hub');
+  }
 
   @override
   Widget build(BuildContext context) {

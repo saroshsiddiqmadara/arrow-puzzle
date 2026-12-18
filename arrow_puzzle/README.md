@@ -203,9 +203,11 @@ one-claim wins, resign, online coins, and the lobby-to-race flow.
 
 ## Notes
 
-- Everything is stored locally with `shared_preferences` as one JSON blob; there
-  is no account, login, ads or analytics. Only online duels touch the network,
-  and only the board seed, progress counters and the winner leave the device.
+- Progress is stored locally with `shared_preferences` as one JSON blob; there
+  is no account or login. Ads go through AdMob. Anonymous usage events and
+  error reports go to PostHog (`lib/services/analytics.dart`) and can be turned
+  off in Settings → Usage analytics. Online duels send only the board seed,
+  progress counters and the winner. See `store/analytics.md` for every event.
 - The display name "Arrow Girls: Beauty Puzzle" lives in
   (`android:label`, `web/index.html`, `ios/Runner/Info.plist`).
 - Sound effects are generated WAV files in `assets/sounds/`, played with

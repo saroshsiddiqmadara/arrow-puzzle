@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../game/game_controller.dart';
 import '../game/levels.dart';
+import '../services/analytics.dart';
 import '../ui/board_view.dart';
 import '../ui/mascot_bubble.dart';
 import '../ui/mascots.dart';
@@ -12,9 +13,12 @@ import '../ui/theme.dart';
 /// A hands-on "how to play": four short coach lines, each spoken by a different
 /// member of the cast, on a real three-by-three board the player clears.
 class TutorialSheet extends StatefulWidget {
-  const TutorialSheet({super.key, required this.onClose});
+  const TutorialSheet({super.key, required this.onClose, this.source = 'auto'});
 
   final VoidCallback onClose;
+
+  /// 'auto' on first launch, 'settings' when opened from How to play.
+  final String source;
 
   @override
   State<TutorialSheet> createState() => _TutorialSheetState();
@@ -31,6 +35,12 @@ class _TutorialSheetState extends State<TutorialSheet> {
   );
 
   static const List<int> _coachCast = [4, 15, 5, 9];
+  static const List<String> _stepNames = [
+    'first_tap',
+    'clear_board',
+    'blocked_arrow',
+    'finished',
+  ];
   static const List<String> _lines = [
     'Tap the glowing arrow. Its lane to the edge is clear.',
     'That worked. Clear the rest the same way.',
@@ -45,10 +55,12 @@ class _TutorialSheetState extends State<TutorialSheet> {
   int _bubbleKey = 0;
   bool _solved = false;
   bool _failed = false;
+  int _attempt = 1;
 
   @override
   void initState() {
     super.initState();
+    Analytics.capture('tutorial_started', {'source': widget.source});
     _newBoard();
   }
 
@@ -73,18 +85,53 @@ class _TutorialSheetState extends State<TutorialSheet> {
       if (!mounted) return;
       _game.revealHint();
     });
+    _trackStep(0);
+  }
+
+  void _trackStep(int step) {
+    Analytics.capture('tutorial_step_viewed', {
+      'step': step,
+      'step_name': _stepNames[step],
+      'attempt': _attempt,
+    });
   }
 
   void _restart() {
+    Analytics.capture('tutorial_restarted', {
+      'attempt': _attempt,
+      'reason': _failed ? 'failed' : 'manual',
+    });
+    _attempt++;
     _game
       ..removeListener(_onBoard)
       ..dispose();
     setState(_newBoard);
   }
 
+  void _close() {
+    Analytics.capture('tutorial_closed', {
+      'outcome': _solved
+          ? 'completed'
+          : _failed
+          ? 'failed'
+          : 'skipped',
+      'step': _coach,
+      'attempt': _attempt,
+    });
+    widget.onClose();
+  }
+
   void _onBoard() {
     if (!mounted) return;
     if (_game.status == GameStatus.won) {
+      if (!_solved) {
+        Analytics.capture('tutorial_completed', {
+          'attempt': _attempt,
+          'mistakes': _game.mistakes,
+          'moves': _game.moves,
+        });
+        _trackStep(3);
+      }
       setState(() {
         _solved = true;
         _failed = false;
@@ -94,15 +141,30 @@ class _TutorialSheetState extends State<TutorialSheet> {
       return;
     }
     if (_game.status == GameStatus.lost) {
+      if (!_failed) {
+        Analytics.capture('tutorial_failed', {
+          'attempt': _attempt,
+          'mistakes': _game.mistakes,
+          'moves': _game.moves,
+          'arrows_remaining': _game.remaining,
+        });
+      }
       setState(() => _failed = true);
       return;
     }
 
     if (_game.mistakes > 0 && _coach < 2) {
+      Analytics.capture('tutorial_mistake', {
+        'step': _coach,
+        'step_name': _stepNames[_coach],
+        'attempt': _attempt,
+        'mistakes': _game.mistakes,
+      });
       setState(() {
         _coach = 2;
         _bubbleKey++;
       });
+      _trackStep(2);
       _hintTimer?.cancel();
       _hintTimer = Timer(const Duration(milliseconds: 1200), () {
         if (mounted) _game.revealHint();
@@ -111,10 +173,16 @@ class _TutorialSheetState extends State<TutorialSheet> {
     }
 
     if (_game.remaining < _game.total && _coach == 0) {
+      Analytics.capture('tutorial_step_completed', {
+        'step': 0,
+        'step_name': _stepNames[0],
+        'attempt': _attempt,
+      });
       setState(() {
         _coach = 1;
         _bubbleKey++;
       });
+      _trackStep(1);
       _hintTimer?.cancel();
       _bubbleTimer?.cancel();
       _bubbleTimer = Timer(const Duration(seconds: 2), () {
@@ -123,6 +191,7 @@ class _TutorialSheetState extends State<TutorialSheet> {
             _coach = 2;
             _bubbleKey++;
           });
+          _trackStep(2);
         }
       });
     }
@@ -149,7 +218,7 @@ class _TutorialSheetState extends State<TutorialSheet> {
                   ),
                 ),
                 IconButton(
-                  onPressed: widget.onClose,
+                  onPressed: _close,
                   icon: const Icon(Icons.close_rounded),
                 ),
               ],
@@ -186,10 +255,7 @@ class _TutorialSheetState extends State<TutorialSheet> {
                     decoration: BoxDecoration(
                       color: AppColors.surface,
                       borderRadius: BorderRadius.circular(26),
-                      border: Border.all(
-                        color: AppColors.line,
-                        width: 1,
-                      ),
+                      border: Border.all(color: AppColors.line, width: 1),
                     ),
                     child: Padding(
                       padding: const EdgeInsets.all(18),
@@ -228,7 +294,7 @@ class _TutorialSheetState extends State<TutorialSheet> {
               width: double.infinity,
               height: 52,
               child: FilledButton(
-                onPressed: _failed ? _restart : widget.onClose,
+                onPressed: _failed ? _restart : _close,
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.ink,
                   shape: RoundedRectangleBorder(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../game/cast.dart';
 import '../game/levels.dart';
+import '../services/analytics.dart';
 import '../services/app_state.dart';
 import '../services/feedback_service.dart';
 import '../services/sound_service.dart';
@@ -24,6 +25,7 @@ class _CastScreenState extends State<CastScreen> {
   @override
   void initState() {
     super.initState();
+    Analytics.screen('cast');
     _state.load();
   }
 
@@ -36,10 +38,26 @@ class _CastScreenState extends State<CastScreen> {
       return;
     }
     if (!state.castGateMet(member)) {
+      Analytics.capture('character_locked_tapped', {
+        'cast_id': member.id,
+        'name': member.name,
+        'reason': 'gate',
+        'gate': member.gateLabel,
+        'cost': member.cost,
+        'coins': state.coins,
+      });
       _toast(member.gateLabel);
       return;
     }
     if (state.coins < member.cost) {
+      Analytics.capture('character_locked_tapped', {
+        'cast_id': member.id,
+        'name': member.name,
+        'reason': 'coins',
+        'cost': member.cost,
+        'coins': state.coins,
+        'short_by': member.cost - state.coins,
+      });
       _toast('Not enough coins — you need ${member.cost}.');
       return;
     }
@@ -227,7 +245,9 @@ class _CastTile extends StatelessWidget {
                             shape: BoxShape.circle,
                           ),
                           child: Icon(
-                            gateMet ? Icons.lock_open_rounded : Icons.lock_rounded,
+                            gateMet
+                                ? Icons.lock_open_rounded
+                                : Icons.lock_rounded,
                             size: 12,
                             color: Colors.white,
                           ),

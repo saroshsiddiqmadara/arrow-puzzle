@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../game/game_controller.dart';
 import '../game/levels.dart';
+import '../services/analytics.dart';
 import '../services/app_state.dart';
 import '../services/feedback_service.dart';
 import '../services/sound_service.dart';
@@ -36,6 +37,7 @@ class _DuelScreenState extends State<DuelScreen> {
   bool _finished = false;
   bool _won = false;
   LevelReward? _reward;
+  int _races = 0;
 
   AppState get _state => AppState.instance;
   GameController get _game => _gameOrNull!;
@@ -43,6 +45,7 @@ class _DuelScreenState extends State<DuelScreen> {
   @override
   void initState() {
     super.initState();
+    Analytics.screen('duel_bot');
     _state.load();
     _newRace();
   }
@@ -64,6 +67,7 @@ class _DuelScreenState extends State<DuelScreen> {
   }
 
   void _newRace() {
+    _races++;
     _stopTimers();
     _gameOrNull
       ?..removeListener(_onGameChanged)
@@ -97,6 +101,11 @@ class _DuelScreenState extends State<DuelScreen> {
     _watch
       ..reset()
       ..start();
+    Analytics.capture('duel_started', {
+      'mode': 'bot',
+      'attempt': _races,
+      'arrows_total': _game.total,
+    });
     _botTimer = Timer.periodic(const Duration(milliseconds: 600), (timer) {
       if (!mounted || _finished) return;
       setState(() {
@@ -415,10 +424,7 @@ class _CountdownOverlay extends StatelessWidget {
                 color: AppColors.ink,
               ),
             ),
-            const Text(
-              'GET READY',
-              style: kLabelStyle,
-            ),
+            const Text('GET READY', style: kLabelStyle),
           ],
         ),
       ),
@@ -473,7 +479,9 @@ class _DuelResult extends StatelessWidget {
                 width: 54,
                 height: 54,
                 decoration: BoxDecoration(
-                  color: won ? AppColors.gold.withValues(alpha: 0.16) : AppColors.paperDeep,
+                  color: won
+                      ? AppColors.gold.withValues(alpha: 0.16)
+                      : AppColors.paperDeep,
                   borderRadius: BorderRadius.circular(18),
                 ),
                 child: Icon(

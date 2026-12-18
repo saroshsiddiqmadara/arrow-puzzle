@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../game/game_controller.dart';
 import '../game/levels.dart';
+import '../services/analytics.dart';
 import '../services/app_state.dart';
 import '../services/ad_service.dart';
 import '../services/feedback_service.dart';
@@ -17,9 +18,12 @@ import '../ui/theme.dart';
 import '../ui/win_screen.dart';
 
 class GameScreen extends StatefulWidget {
-  const GameScreen({super.key, required this.spec});
+  const GameScreen({super.key, required this.spec, this.source = 'direct'});
 
   final LevelSpec spec;
+
+  /// Where the player came from: home, world, daily or next.
+  final String source;
 
   @override
   State<GameScreen> createState() => _GameScreenState();
@@ -37,6 +41,12 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   bool _revived = false;
   bool _revivePending = false;
   LevelReward? _reward;
+
+  // Analytics counters for the current attempt.
+  int _attempt = 1;
+  int _hintsUsed = 0;
+  int _undosUsed = 0;
+  bool _lossTracked = false;
 
   Timer? _bubbleTimer;
   Timer? _idleTimer;
@@ -67,6 +77,12 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
   static const int _maxBubbles = 6;
 
+  static const Map<int, String> _mechanicNames = {
+    15: 'cracked_arrows',
+    45: 'double_headed_arrows',
+    105: 'stones',
+  };
+
   /// One-time coaching the first time a mechanic shows up. Levels are fixed,
   /// so these land on the exact board that introduces each idea.
   static const Map<int, String> _mechanicLines = {
@@ -85,17 +101,82 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     _state.load();
     _startClock();
     _lastLives = _game.lives;
+    Analytics.screen('game', {
+      'level': widget.spec.number,
+      'mode': _mode,
+      'is_daily': widget.spec.isDaily,
+      if (!widget.spec.isDaily) 'world': widget.spec.worldInfo.index + 1,
+    });
+    Analytics.capture('level_started', {
+      ..._levelContext(),
+      'entry': widget.source,
+      'attempt': _attempt,
+    });
     _scheduleBubble(const Duration(seconds: 8));
     final intro = _mechanicLines[widget.spec.number];
     if (intro != null) {
       Timer(const Duration(milliseconds: 1400), () {
-        if (mounted) _speak(intro, force: true);
+        if (mounted) {
+          _speak(intro, force: true);
+          Analytics.capture('mechanic_intro_shown', {
+            'mechanic': _mechanicNames[widget.spec.number],
+            'level': widget.spec.number,
+          });
+        }
       });
     }
   }
 
+  String get _mode => widget.spec.isDaily ? 'daily' : 'level';
+
+  /// Board and level facts attached to every event about this attempt.
+  Map<String, Object?> _levelContext() {
+    final spec = widget.spec;
+    final cleared = _game.total - _game.remaining;
+    return {
+      'level': spec.number,
+      'mode': _mode,
+      'is_daily': spec.isDaily,
+      if (!spec.isDaily) 'world': spec.worldInfo.index + 1,
+      if (!spec.isDaily) 'world_name': spec.worldInfo.name,
+      if (spec.isDaily) 'daily_date': LevelSpec.dailyKey(DateTime.now()),
+      'board_size': spec.size,
+      'board_shape': spec.shape.name,
+      'arrows_total': _game.total,
+      'arrows_cleared': cleared,
+      'lives_start': spec.lives,
+      'hints_start': spec.hints,
+      'difficulty': double.parse(spec.difficulty.toStringAsFixed(3)),
+      'has_cracked': spec.cracked,
+      'has_double_headed': spec.doubleHeaded,
+      'stones': spec.stones,
+    };
+  }
+
+  int get _progressPct {
+    if (_game.total == 0) return 0;
+    final cleared = _game.total - _game.remaining;
+    return (cleared * 100 / _game.total).round();
+  }
+
   @override
   void dispose() {
+    if (_game.status == GameStatus.playing) {
+      // Left mid-board (back arrow, system back): the drop-off point.
+      Analytics.capture('level_abandoned', {
+        ..._levelContext(),
+        'entry': widget.source,
+        'attempt': _attempt,
+        'moves': _game.moves,
+        'mistakes': _game.mistakes,
+        'arrows_remaining': _game.remaining,
+        'progress_pct': _progressPct,
+        'time_ms': _watch.elapsedMilliseconds,
+        'hints_used': _hintsUsed,
+        'undos_used': _undosUsed,
+        'revived': _revived,
+      });
+    }
     WidgetsBinding.instance.removeObserver(this);
     _hintTimer?.cancel();
     _clockTimer?.cancel();
@@ -149,6 +230,22 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       _stopClock();
       _bubbleTimer?.cancel();
       _idleTimer?.cancel();
+      if (!_lossTracked) {
+        _lossTracked = true;
+        Analytics.capture('level_failed', {
+          ..._levelContext(),
+          'entry': widget.source,
+          'attempt': _attempt,
+          'mistakes': _game.mistakes,
+          'moves': _game.moves,
+          'arrows_remaining': _game.remaining,
+          'progress_pct': _progressPct,
+          'time_ms': _elapsedMs,
+          'hints_used': _hintsUsed,
+          'undos_used': _undosUsed,
+          'revived': _revived,
+        });
+      }
       return;
     }
     _reactToBoard();
@@ -231,6 +328,37 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
             timeMs: timeMs,
           );
     if (!mounted) return;
+    final world = widget.spec.worldInfo;
+    Analytics.capture('level_completed', {
+      ..._levelContext(),
+      'entry': widget.source,
+      'attempt': _attempt,
+      'stars': _game.stars,
+      'mistakes': _game.mistakes,
+      'moves': _game.moves,
+      'arrows_remaining': _game.remaining,
+      'time_ms': timeMs,
+      'hints_used': _hintsUsed,
+      'undos_used': _undosUsed,
+      'revived': _revived,
+      'coins_earned': reward.coins,
+      'hints_earned': reward.hints,
+      'first_clear': reward.firstClear,
+      'crown': reward.crown,
+      'new_best': reward.newBest,
+      'streak': _state.streak,
+      'levels_cleared_total': _state.clearedLevels,
+    });
+    if (!widget.spec.isDaily &&
+        widget.spec.indexInWorld == LevelSpec.levelsPerWorld &&
+        reward.firstClear) {
+      Analytics.capture('world_completed', {
+        'world': world.index + 1,
+        'world_name': world.name,
+        'levels_cleared_total': _state.clearedLevels,
+        'time_ms': timeMs,
+      });
+    }
     setState(() {
       _reward = reward;
       _finalMs = timeMs;
@@ -249,7 +377,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     if (_game.status != GameStatus.playing) return;
     if (!_game.arrows.any(_game.canEscape)) return;
 
-    if (_game.hints > 0) {
+    final usedFree = _game.hints > 0;
+    if (usedFree) {
       if (!_game.useHint()) return;
     } else if (_state.hintWallet > 0) {
       final ok = await _state.useWalletHint();
@@ -259,6 +388,15 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       return;
     }
 
+    _hintsUsed++;
+    Analytics.capture('hint_used', {
+      ..._levelContext(),
+      'source': usedFree ? 'free' : 'wallet',
+      'hints_left': _game.hints,
+      'wallet_hints_left': _state.hintWallet,
+      'arrows_remaining': _game.remaining,
+      'time_ms': _elapsedMs,
+    });
     SoundService.play(Sfx.tap);
     _hintTimer?.cancel();
     _hintTimer = Timer(const Duration(seconds: 2), _game.clearHint);
@@ -266,6 +404,14 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
   void _onUndo() {
     if (!_game.undo()) return;
+    _undosUsed++;
+    Analytics.capture('undo_used', {
+      ..._levelContext(),
+      'undos_left': _game.undosLeft,
+      'arrows_remaining': _game.remaining,
+      'mistakes': _game.mistakes,
+      'time_ms': _elapsedMs,
+    });
     FeedbackService.tap();
     SoundService.play(Sfx.undo);
   }
@@ -280,15 +426,23 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     }
     setState(() => _revivePending = true);
     ads.showRewarded(
+      placement: 'extra_hearts',
       onEarned: () {
         if (!mounted) return;
         setState(() {
           _revivePending = false;
           _revived = true;
           _recorded = false;
+          _lossTracked = false;
         });
         _game.revive(hearts: 2);
         _startClock();
+        Analytics.capture('level_revived', {
+          ..._levelContext(),
+          'hearts': 2,
+          'attempt': _attempt,
+          'time_ms': _elapsedMs,
+        });
       },
       onClosed: () {
         if (mounted) setState(() => _revivePending = false);
@@ -309,6 +463,23 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   }
 
   void _restart() {
+    final status = _game.status;
+    final reason = status == GameStatus.won
+        ? 'replay'
+        : status == GameStatus.lost
+        ? 'retry_after_loss'
+        : 'in_game_restart';
+    Analytics.capture('level_restarted', {
+      ..._levelContext(),
+      'reason': reason,
+      'attempt': _attempt,
+      'arrows_remaining': _game.remaining,
+      'mistakes': _game.mistakes,
+      'time_ms': status == GameStatus.playing
+          ? _watch.elapsedMilliseconds
+          : _elapsedMs,
+      'hints_used': _hintsUsed,
+    });
     _hintTimer?.cancel();
     _watch
       ..stop()
@@ -318,6 +489,10 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     _recorded = false;
     _revived = false;
     _revivePending = false;
+    _lossTracked = false;
+    _attempt++;
+    _hintsUsed = 0;
+    _undosUsed = 0;
     setState(() => _reward = null);
     _game.restart();
     _startClock();
@@ -335,7 +510,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     }
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
-        builder: (_) => GameScreen(spec: LevelSpec.forLevel(next)),
+        builder: (_) =>
+            GameScreen(spec: LevelSpec.forLevel(next), source: 'next'),
       ),
     );
   }
@@ -377,10 +553,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                                 padding: const EdgeInsets.symmetric(
                                   vertical: 14,
                                 ),
-                                child: BoardView(
-                                  game: _game,
-                                  onBlocked: () {},
-                                ),
+                                child: BoardView(game: _game, onBlocked: () {}),
                               ),
                             ),
                           ),
@@ -433,9 +606,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                       primaryLabel: 'Try again',
                       onSecondary: () => Navigator.of(context).pop(),
                       secondaryLabel: 'Back home',
-                      onRevive: !_revived && !_revivePending
-                          ? _onRevive
-                          : null,
+                      onRevive: !_revived && !_revivePending ? _onRevive : null,
                     ),
                   ),
               ],
@@ -542,10 +713,7 @@ class _TopBar extends StatelessWidget {
           width: 44,
           child: Align(
             alignment: Alignment.centerRight,
-            child: MascotAvatar(
-              asset: avatar,
-              accent: accent,
-            ),
+            child: MascotAvatar(asset: avatar, accent: accent),
           ),
         ),
       ],

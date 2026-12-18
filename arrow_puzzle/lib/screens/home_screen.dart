@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../game/cast.dart';
 import '../game/levels.dart';
+import '../services/analytics.dart';
 import '../services/app_state.dart';
 import '../services/feedback_service.dart';
 import '../services/notification_service.dart';
@@ -36,6 +37,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    Analytics.screen('home');
     _load();
   }
 
@@ -46,7 +48,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!_state.tutorialSeen && !_tutorialScheduled) {
       _tutorialScheduled = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && !_state.tutorialSeen) _showHelp();
+        if (mounted && !_state.tutorialSeen) _showHelp(source: 'auto');
       });
     }
   }
@@ -81,9 +83,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _openGame(LevelSpec spec) async {
-    await Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (_) => GameScreen(spec: spec)));
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => GameScreen(spec: spec, source: 'home'),
+      ),
+    );
     if (mounted) setState(() {});
   }
 
@@ -229,10 +233,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     onClaimed: () => setState(() {}),
                                   ),
                                   const SizedBox(height: 12),
-                                  _CastStrip(
-                                    state: _state,
-                                    onTap: _openCast,
-                                  ),
+                                  _CastStrip(state: _state, onTap: _openCast),
                                   const SizedBox(height: 12),
                                   _StatsStrip(
                                     cleared: _state.clearedLevels,
@@ -346,7 +347,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _showHelp() {
+  void _showHelp({String source = 'auto'}) {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppColors.surface,
@@ -356,12 +357,14 @@ class _HomeScreenState extends State<HomeScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
       builder: (context) => TutorialSheet(
+        source: source,
         onClose: () => Navigator.of(context).pop(),
       ),
     ).then((_) => _state.markTutorialSeen());
   }
 
   void _showRules() {
+    Analytics.capture('rules_opened');
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppColors.surface,
@@ -375,6 +378,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _showSettings() {
+    Analytics.capture('settings_opened');
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppColors.surface,
@@ -383,8 +387,10 @@ class _HomeScreenState extends State<HomeScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
-      builder: (context) =>
-          _SettingsSheet(onHowToPlay: _showHelp, onRules: _showRules),
+      builder: (context) => _SettingsSheet(
+        onHowToPlay: () => _showHelp(source: 'settings'),
+        onRules: _showRules,
+      ),
     );
   }
 }
@@ -1142,6 +1148,13 @@ class _SettingsSheet extends StatelessWidget {
                 value: state.remindersOn,
                 onChanged: (on) => _toggleReminders(context, on),
               ),
+              _SettingSwitch(
+                icon: Icons.insights_outlined,
+                title: 'Usage analytics',
+                subtitle: 'Anonymous level and error reports',
+                value: state.analyticsOn,
+                onChanged: state.setAnalytics,
+              ),
               const Divider(height: 26, color: AppColors.line),
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -1178,8 +1191,8 @@ class _SettingsSheet extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Offline game. No ads, no analytics, no account. '
-                'Progress is saved on this device.',
+                'No account needed. Progress is saved on this device. '
+                'Anonymous usage stats help us tune the levels.',
                 style: TextStyle(
                   fontSize: 12,
                   height: 1.45,

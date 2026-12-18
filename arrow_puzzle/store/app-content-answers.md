@@ -28,12 +28,11 @@ screen, app open on launch. No personal data collected beyond ad network identif
 
 Ad formats: banner, interstitial, rewarded, native advanced, app open.
 
-Expected format delivery:
-- Banner: bottom of home screen, always visible
-- Interstitial: between levels, after loss, before restart
-- Rewarded: when user opts in for hints or extra heart after lose
-- Native advanced: custom card on home screen
-- App open: on app launch and resume
+Expected format delivery (current 1.2.x build):
+- Banner: bottom of the game screen
+- Rewarded: one optional video for an extra 2 hearts after a loss
+
+No interstitial, native advanced or app-open ads are used.
 
 ## Content ratings (IARC questionnaire)
 
@@ -75,9 +74,22 @@ What actually happens, and why "yes" is accurate:
   log of players, and no history; rooms are deleted minutes after they end.
   Under Google's definition, data processed only in memory and not stored is
   not "collected".
-- No analytics, no crash reporting beyond what AdMob collects, no advertising ID
-  persisted, no location, no contacts, no device identifiers persisted beyond
-  what AdMob requires.
+- Anonymous usage analytics and error reports go to **PostHog** (PostHog, Inc.,
+  United States) under a random analytics id generated on the device. The app
+  sends app-interaction events (screens, tutorial steps, levels started and
+  finished, rewards, characters, settings, ad events, duel outcomes), error
+  messages and stack traces, basic device/app info (platform, app version,
+  language) and the IP address (PostHog derives an approximate country/city).
+  No advertising identifier is passed to PostHog. The player can switch this
+  off in Settings → Usage analytics; when off the SDK is not started.
+- On the Play **Data safety** form, declare: **App activity → App interactions**
+  (analytics), **App info and performance → Crash logs / Diagnostics**,
+  **Device or other IDs** (random analytics id), and **Location →
+  Approximate location** (derived from IP). Collected, not shared for
+  advertising; PostHog and Google act as service providers. Data is encrypted
+  in transit. Users can request deletion by erasing local data or writing to
+  `hello@whispercar.com`.
+- No contacts, no precise location, no photos or files.
 
 If you later add more analytics or change ad networks, this declaration must change.
 
@@ -119,4 +131,4 @@ The daily reminder is a **local notification**: the app schedules it on the
 device with `flutter_local_notifications` at 19:00, two weeks ahead, and
 re-arms it on launch. There is no push service, no Firebase, no token, and no
 message from any server. Turning the toggle off cancels the schedule. Because
-nothing is transmitted, the data safety answers stay "No data collected".
+nothing is transmitted by reminders. The analytics disclosure above is separate.

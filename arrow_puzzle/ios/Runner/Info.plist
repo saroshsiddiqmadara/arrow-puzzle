@@ -24,6 +24,8 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>com.posthog.posthog.AUTO_INIT</key>
+	<false/>
 	<key>GADApplicationIdentifier</key>
 	<string>ca-app-pub-6490979942255437~4053375086</string>
 	<key>ITSAppUsesNonExemptEncryption</key>

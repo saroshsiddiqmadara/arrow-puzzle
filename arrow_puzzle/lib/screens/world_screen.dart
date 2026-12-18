@@ -1,19 +1,37 @@
 import 'package:flutter/material.dart';
 
 import '../game/levels.dart';
+import '../services/analytics.dart';
 import '../services/app_state.dart';
 import '../ui/controls.dart';
 import '../ui/mascots.dart';
 import '../ui/theme.dart';
 import 'game_screen.dart';
 
-class WorldScreen extends StatelessWidget {
+class WorldScreen extends StatefulWidget {
   const WorldScreen({super.key, required this.world});
 
   final int world;
 
   @override
+  State<WorldScreen> createState() => _WorldScreenState();
+}
+
+class _WorldScreenState extends State<WorldScreen> {
+  @override
+  void initState() {
+    super.initState();
+    final info =
+        LevelSpec.worlds[widget.world.clamp(0, LevelSpec.worldCount - 1)];
+    Analytics.screen('world', {
+      'world': info.index + 1,
+      'world_name': info.name,
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final world = widget.world;
     final info = LevelSpec.worlds[world.clamp(0, LevelSpec.worldCount - 1)];
     final state = AppState.instance;
 
@@ -157,7 +175,8 @@ class WorldScreen extends StatelessWidget {
   Future<void> _open(BuildContext context, int level) async {
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => GameScreen(spec: LevelSpec.forLevel(level)),
+        builder: (_) =>
+            GameScreen(spec: LevelSpec.forLevel(level), source: 'world'),
       ),
     );
   }
@@ -263,11 +282,7 @@ class _WorldHero extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 14),
-              const Icon(
-                Icons.star_rounded,
-                size: 14,
-                color: AppColors.gold,
-              ),
+              const Icon(Icons.star_rounded, size: 14, color: AppColors.gold),
               const SizedBox(width: 5),
               Text(
                 '$stars / 300',
@@ -375,9 +390,7 @@ class _LevelTile extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w800,
-                              color: current
-                                  ? Colors.white
-                                  : AppColors.ink,
+                              color: current ? Colors.white : AppColors.ink,
                             ),
                           ),
                           const SizedBox(height: 1),

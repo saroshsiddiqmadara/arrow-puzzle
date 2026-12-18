@@ -67,8 +67,11 @@ ship the next version.
 
 4. **App content** (Policy → App content)
    - Work through `store/app-content-answers.md` section by section.
-   - The data safety form is the one reviewers check hardest: answer **No data
-     collected**, and keep it true.
+   - The data safety form is the one reviewers check hardest: the app now
+     collects anonymous usage and error data through PostHog, plus ad data
+     through AdMob. Follow the **Data safety** section in
+     `store/app-content-answers.md` and keep it in step with the privacy
+     policy.
 
 5. **Host the privacy policy**
    - Upload `store/privacy-policy.html` to any static host and paste the URL.
@@ -121,9 +124,10 @@ read a crash stack later.
   paying, online duels stop but the offline game is unaffected.
 - Bump the version in `pubspec.yaml` for every upload; Play rejects a reused
   versionCode.
-- If you ever add analytics, crash reporting, or a ranked ladder that stores
-  match history, update both the data safety form and the privacy policy before
-  that build ships.
+- PostHog analytics and error reporting are wired (`store/analytics.md`); the
+  privacy policy and data safety answers were updated on 18 December 2026. If
+  you add a ranked ladder that stores match history, update both before that
+  build ships.
 
 ## iOS
 

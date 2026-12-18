@@ -42,12 +42,13 @@
   </div>
 
   <h1>Privacy Policy</h1>
-  <div class="updated">Last updated: 3 December 2026</div>
+  <div class="updated">Last updated: 18 December 2026</div>
 
   <p>
-    Arrow Girls: Beauty Puzzle is a puzzle game. It has no accounts and no
-    analytics. It shows ads through Google AdMob, which uses a device
-    advertising identifier. This page explains exactly what the app does with
+    Arrow Girls: Beauty Puzzle is a puzzle game. It has no accounts. It shows
+    ads through Google AdMob, which uses a device advertising identifier, and
+    sends anonymous usage analytics and error reports to PostHog, which you can
+    switch off. This page explains exactly what the app does with
     information.
   </p>
 
@@ -58,8 +59,10 @@
     progress. That data lives in memory for the length of the match, is never
     written to a database or a log, and is gone within minutes. Ads are served
     by Google AdMob, which receives your device's advertising identifier and
-    basic device and connection details so it can pick and measure an ad. We do
-    not sell your data.
+    basic device and connection details so it can pick and measure an ad.
+    Anonymous usage events and error reports go to PostHog under a random id
+    made on your device, never your name or email; Settings → Usage analytics
+    turns them off. We do not sell your data.
   </div>
 
   <h2>What is stored on your device</h2>
@@ -100,6 +103,38 @@
     for anything beyond delivering the messages during the match.
   </p>
 
+  <h2>Usage analytics and error reports</h2>
+  <p>
+    To understand how the game is played and to find bugs, the app sends
+    anonymous usage events to PostHog (PostHog, Inc., United States). Every event
+    carries a random analytics id created on your device the first time the app
+    opens. It is not your name, email or advertising identifier, and the app has
+    no account that could link it to you.
+  </p>
+  <p>Events include, for example:</p>
+  <ul>
+    <li>screens opened and tutorial steps completed</li>
+    <li>levels started, cleared, failed, restarted or left, with the level number, stars, time, hints used and blocked taps</li>
+    <li>coins, daily rewards, missions, characters bought or equipped, and streak changes</li>
+    <li>settings changed, ad load and rewarded-video events, and the outcome of duels</li>
+    <li>basic device and app details: platform, app version, language, and your IP address, which PostHog uses to estimate an approximate country or city</li>
+  </ul>
+  <p>
+    If the app runs into an error, the error message and technical stack trace
+    are sent so the bug can be fixed. Nothing in these reports is used to
+    identify you.
+  </p>
+  <p>
+    PostHog processes this data on our behalf under its own privacy policy:
+    <a href="https://posthog.com/privacy">posthog.com/privacy</a>. We do not
+    sell it or use it for advertising.
+  </p>
+  <p>
+    You can switch this off at any time in <strong>Settings → Usage
+    analytics</strong>. When it is off, the analytics SDK is not started and no
+    further events or error reports are sent.
+  </p>
+
   <h2>Advertising</h2>
   <p>
     Ads are provided by Google AdMob. The app uses banner ads and, if you choose
@@ -128,7 +163,7 @@
   <h2>What the app does not do</h2>
   <ul>
     <li>No account, sign-up, email, or password</li>
-    <li>No analytics or crash-reporting SDKs of our own</li>
+    <li>No advertising identifier is sent to our usage analytics</li>
     <li>No access to contacts, photos, files, location, microphone, or camera</li>
     <li>No selling of your personal data</li>
   </ul>
@@ -168,6 +203,7 @@
   <h2>Your choices</h2>
   <ul>
     <li>Play entirely offline: skip the Duel → Online entry and nothing is transmitted.</li>
+    <li>Turn off usage analytics: Settings → Usage analytics.</li>
     <li>Limit ad personalisation: Android Settings → Google → Ads.</li>
     <li>Erase local data: Settings → Reset progress, or uninstall the app.</li>
   </ul>
@@ -175,8 +211,8 @@
   <h2>Changes to this policy</h2>
   <p>
     If a future version adds a feature that changes how data is handled — for
-    example analytics or a ranked ladder with stored history — this page will be
-    updated before that version ships, and the date at the top will change.
+    example a ranked ladder with stored history — this page will be updated
+    before that version ships, and the date at the top will change.
   </p>
 
   <h2>Contact</h2>

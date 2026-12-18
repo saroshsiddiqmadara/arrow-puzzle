@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -7,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../game/cast.dart';
 import '../game/levels.dart';
 import '../game/missions.dart';
+import 'analytics.dart';
 
 @immutable
 class LevelRecord {
@@ -96,6 +98,10 @@ class AppState extends ChangeNotifier {
   /// Opt-in daily reminder.
   bool remindersOn = false;
 
+  /// Anonymous usage analytics. On by default; the switch in Settings turns
+  /// it off and the SDK is never started on the next launch.
+  bool analyticsOn = true;
+
   /// Music loop, separate from the effects toggle.
   bool musicOn = true;
 
@@ -166,6 +172,7 @@ class AppState extends ChangeNotifier {
     final claimed = json['rewardOn'];
     rewardClaimedOn = claimed is String && claimed.isNotEmpty ? claimed : null;
     remindersOn = json['reminders'] == true;
+    analyticsOn = json['analytics'] != false;
 
     records.clear();
     final savedRecords = json['records'];
@@ -213,7 +220,10 @@ class AppState extends ChangeNotifier {
   }
 
   static List<int> _intList(Object? raw, int length) {
-    final list = (raw as List?)?.whereType<num>().map((n) => n.toInt()).toList();
+    final list = (raw as List?)
+        ?.whereType<num>()
+        .map((n) => n.toInt())
+        .toList();
     if (list == null || list.length != length) return List.filled(length, 0);
     return list;
   }
@@ -242,6 +252,7 @@ class AppState extends ChangeNotifier {
     'rewardDay': rewardDay,
     'rewardOn': rewardClaimedOn,
     'reminders': remindersOn,
+    'analytics': analyticsOn,
     'music': musicOn,
     'records': {
       for (final entry in records.entries) '${entry.key}': entry.value.toJson(),
@@ -352,8 +363,18 @@ class AppState extends ChangeNotifier {
     if (member == null) return false;
     if (ownsCast(id)) return true;
     if (!castGateMet(member) || coins < member.cost) return false;
+    final coinsBefore = coins;
     coins -= member.cost;
     ownedCast.add(id);
+    Analytics.capture('character_purchased', {
+      'cast_id': id,
+      'name': member.name,
+      'cost': member.cost,
+      'coins_before': coinsBefore,
+      'coins_after': coins,
+      'owned_count': ownedCast.length,
+      'total_cast': Cast.count,
+    });
     notifyListeners();
     await _save();
     return true;
@@ -363,6 +384,12 @@ class AppState extends ChangeNotifier {
   Future<void> equipCast(int id) async {
     if (id >= 0 && !ownsCast(id)) return;
     equippedCast = id;
+    Analytics.capture('character_equipped', {
+      'cast_id': id,
+      'name': id >= 0 ? Cast.byId(id)?.name : 'world_mascot',
+      'is_default_mascot': id < 0,
+      'owned_count': ownedCast.length,
+    });
     notifyListeners();
     await _save();
   }
@@ -408,8 +435,10 @@ class AppState extends ChangeNotifier {
     final dayBefore = _previousDay(yesterday);
     if (_hasDay(yesterday)) return;
     if (!_hasDay(dayBefore)) return;
-    frozenDays.add(LevelSpec.dailyKey(yesterday));
+    final key = LevelSpec.dailyKey(yesterday);
+    frozenDays.add(key);
     freezeTokens = 0;
+    Analytics.capture('streak_freeze_used', {'missed_day': key});
   }
 
   List<Mission> get todayMissions {
@@ -446,10 +475,17 @@ class AppState extends ChangeNotifier {
     for (var i = 0; i < missions.length; i++) {
       if (missions[i].kind != kind) continue;
       if (missionClaimedAt(i)) continue;
-      missionProgress[i] = (missionProgress[i] + amount).clamp(
-        0,
-        missions[i].target,
-      );
+      final target = missions[i].target;
+      final before = missionProgress[i];
+      missionProgress[i] = (before + amount).clamp(0, target);
+      if (before < target && missionProgress[i] >= target) {
+        Analytics.capture('mission_completed', {
+          'index': i,
+          'kind': missions[i].kind.name,
+          'target': target,
+          'reward': missions[i].reward,
+        });
+      }
     }
   }
 
@@ -460,6 +496,13 @@ class AppState extends ChangeNotifier {
     missionClaimed[index] = true;
     final reward = missions[index].reward;
     coins += reward;
+    Analytics.capture('mission_claimed', {
+      'index': index,
+      'kind': missions[index].kind.name,
+      'target': missions[index].target,
+      'reward': reward,
+      'coins_after': coins,
+    });
     notifyListeners();
     await _save();
     return LevelReward(coins: reward, firstClear: true);
@@ -498,6 +541,14 @@ class AppState extends ChangeNotifier {
     hintWallet += earnedHints;
     rewardDay = day;
     rewardClaimedOn = _todayKey;
+    Analytics.capture('login_reward_claimed', {
+      'day': day,
+      'coins': earnedCoins,
+      'hints': earnedHints,
+      'coins_after': coins,
+      'hints_after': hintWallet,
+      'streak': streak,
+    });
     notifyListeners();
     await _save();
     return LevelReward(
@@ -507,9 +558,18 @@ class AppState extends ChangeNotifier {
     );
   }
 
+  Future<void> setAnalytics(bool on) async {
+    if (analyticsOn == on) return;
+    analyticsOn = on;
+    unawaited(Analytics.setEnabled(on));
+    notifyListeners();
+    await _save();
+  }
+
   Future<void> setReminders(bool on) async {
     if (remindersOn == on) return;
     remindersOn = on;
+    Analytics.capture('setting_changed', {'setting': 'reminders', 'value': on});
     notifyListeners();
     await _save();
   }
@@ -517,16 +577,17 @@ class AppState extends ChangeNotifier {
   /// Longest run of consecutive days anywhere in the history.
   int get longestStreak {
     if (dailyDone.isEmpty && frozenDays.isEmpty) return 0;
-    final dates = {...dailyDone, ...frozenDays}
-        .map((key) {
-          final parsed = DateTime.tryParse(key);
-          return parsed == null
-              ? null
-              : DateTime.utc(parsed.year, parsed.month, parsed.day);
-        })
-        .whereType<DateTime>()
-        .toList()
-      ..sort();
+    final dates =
+        {...dailyDone, ...frozenDays}
+            .map((key) {
+              final parsed = DateTime.tryParse(key);
+              return parsed == null
+                  ? null
+                  : DateTime.utc(parsed.year, parsed.month, parsed.day);
+            })
+            .whereType<DateTime>()
+            .toList()
+          ..sort();
     if (dates.isEmpty) return 0;
     var best = 1;
     var run = 1;
@@ -598,13 +659,20 @@ class AppState extends ChangeNotifier {
       bestStreak = math.max(bestStreak, longestStreak);
     }
     _bumpMissions(MissionKind.daily, 1);
+    if (first) {
+      Analytics.capture('daily_challenge_completed', {
+        'date': dateKey,
+        'stars': stars,
+        'time_ms': timeMs,
+        'streak': streak,
+        'coins': 20,
+        'hints': 1,
+        'daily_solved': dailyDone.length,
+      });
+    }
     notifyListeners();
     await _save();
-    return LevelReward(
-      coins: earned,
-      hints: first ? 1 : 0,
-      firstClear: first,
-    );
+    return LevelReward(coins: earned, hints: first ? 1 : 0, firstClear: first);
   }
 
   Future<LevelReward> recordDuel({
@@ -619,6 +687,13 @@ class AppState extends ChangeNotifier {
       if (bestDuelMs == 0 || timeMs < bestDuelMs) bestDuelMs = timeMs;
       _bumpMissions(MissionKind.winDuels, 1);
     }
+    Analytics.capture('duel_finished', {
+      'mode': 'bot',
+      'won': won,
+      'time_ms': timeMs,
+      'coins_earned': earned,
+      'duel_wins': duelWins,
+    });
     notifyListeners();
     await _save();
     return LevelReward(coins: earned);
@@ -638,6 +713,14 @@ class AppState extends ChangeNotifier {
     } else {
       onlineLosses++;
     }
+    Analytics.capture('duel_finished', {
+      'mode': 'online',
+      'won': won,
+      'time_ms': timeMs,
+      'coins_earned': earned,
+      'online_wins': onlineWins,
+      'online_losses': onlineLosses,
+    });
     notifyListeners();
     await _save();
     return LevelReward(coins: earned);
@@ -646,6 +729,7 @@ class AppState extends ChangeNotifier {
   Future<bool> spendCoins(int amount) async {
     if (amount <= 0 || coins < amount) return false;
     coins -= amount;
+    Analytics.capture('coins_spent', {'amount': amount, 'coins_after': coins});
     notifyListeners();
     await _save();
     return true;
@@ -660,19 +744,28 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> setSound(bool value) async {
+    if (soundOn == value) return;
     soundOn = value;
+    Analytics.capture('setting_changed', {'setting': 'sound', 'value': value});
     notifyListeners();
     await _save();
   }
 
   Future<void> setHaptics(bool value) async {
+    if (hapticsOn == value) return;
     hapticsOn = value;
+    Analytics.capture('setting_changed', {
+      'setting': 'haptics',
+      'value': value,
+    });
     notifyListeners();
     await _save();
   }
 
   Future<void> setMusic(bool value) async {
+    if (musicOn == value) return;
     musicOn = value;
+    Analytics.capture('setting_changed', {'setting': 'music', 'value': value});
     notifyListeners();
     await _save();
   }
@@ -685,6 +778,11 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> resetProgress() async {
+    Analytics.capture('progress_reset', {
+      'levels_cleared': clearedLevels,
+      'coins': coins,
+      'cast_owned': castOwnedCount,
+    });
     unlocked = 1;
     coins = startingCoins;
     hintWallet = 0;
@@ -734,6 +832,7 @@ class AppState extends ChangeNotifier {
     rewardDay = 0;
     rewardClaimedOn = null;
     remindersOn = false;
+    analyticsOn = true;
     musicOn = true;
     records.clear();
     dailyDone.clear();
